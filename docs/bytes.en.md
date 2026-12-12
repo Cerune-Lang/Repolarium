@@ -2,7 +2,7 @@
 
 [日本語](bytes.md)
 
-[bytes.ceru](../src/bytes.ceru) is a regular Repolarium module. Git delimits records with NUL. Searching `FF 00 0D 0A` for `00` gives offset 1. Searching only the `00 0D 0A` slice gives offset 0.
+[std:bytes](https://github.com/Cerune-Lang/Cerune/blob/977495f6038e0f2263c1fc98d01f802e33509c6b/src/standard/bytes.ceru) reads `borrow result.stdout` directly. Git delimits records with NUL. Searching `FF 00 0D 0A` for `00` gives offset 1. Searching only the `00 0D 0A` slice gives offset 0.
 
 | Function | Result |
 | --- | --- |
@@ -29,4 +29,4 @@ These are median milliseconds over seven runs after two warmups per version on t
 | Call per candidate | 132 | 78 | 98 | 57 |
 | Compare remaining bytes directly | 61 | 41 | 54 | 32 |
 
-Long needles differing only at the end still require repeated comparisons. Try another use case and review empty needles, relative offsets and borrowing before considering `std:bytes`.
+Symnexa used the same functions to search ELF string tables. This second use led to their inclusion in `std:bytes`.

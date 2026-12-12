@@ -2,7 +2,7 @@
 
 [日本語](README.md) · [Program](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-Use subprocesses in Cerune v0.7.0 to display the branch and change count of each registered repository.
+Read the branch and change count of registered repositories. Use the [development compiler](https://github.com/Cerune-Lang/Cerune/blob/977495f6038e0f2263c1fc98d01f802e33509c6b/README.en.md) with `std:bytes`. For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
 
 ## Try it
 
