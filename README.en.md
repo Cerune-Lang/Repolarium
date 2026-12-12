@@ -2,9 +2,11 @@
 
 [日本語](README.md) · [Program](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-Read the branch and change count of registered repositories. Use the [development compiler](https://github.com/Cerune-Lang/Cerune/blob/977495f6038e0f2263c1fc98d01f802e33509c6b/README.en.md) with `std:bytes`. For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
+Read the branch and change count of registered repositories. Use the [development compiler](https://github.com/Cerune-Lang/Cerune/blob/315fd65be165818b08f773be513f102e3acbb359/README.en.md) with `std:bytes`. For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
 
-## Try it
+[Read with libgit2](docs/libgit2.en.md) to compare a C function with Git CLI on the same work tree.
+
+## Try Git CLI
 
 1. Copy the [sample configuration](git.windows.example.json) outside the repository. Set `executable` to the absolute Git path and `directory` to a trusted working directory. On Windows, adjust `SystemRoot` too.
 2. On Linux set `platform` to `linux`, `environment` to `[]` and `linux_supervisor` to the absolute [supervisor path](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/docs/design/subprocess-cli.en.md).
@@ -38,8 +40,7 @@ Run `node tests/check.cjs` with Node.js 20+, Git and Cerune on PATH. Set `CERUNE
 
 ### Plan
 
-1. Compare the branch and change count reported by Git CLI and libgit2 for the same working tree. Keep the Git adapters local. Only the CLI adapter runs today.
-2. Add branch, commit, diff, history and repository operations. Map dependencies and build, test and release results across repositories.
-3. Connect PRs, MRs, issues, CI and remote creation through GitHub, GitLab and Forgejo adapters. A GUI and agent tools can use the same operations.
+1. Add branch, commit, diff, history and repository operations. Map dependencies and build, test and release results across repositories.
+2. Connect PRs, MRs, issues, CI and remote creation through GitHub, GitLab and Forgejo adapters. A GUI and agent tools can use the same operations.
 
 Licensed under MIT or Apache-2.0, at your option.

@@ -2,9 +2,11 @@
 
 [English](README.en.md) · [実行例](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-登録したリポジトリのブランチ名と変更件数を表示します。`std:bytes` に対応した[開発版コンパイラ](https://github.com/Cerune-Lang/Cerune/blob/977495f6038e0f2263c1fc98d01f802e33509c6b/README.md)を使います。Cerune v0.7.0 には[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)が対応します。
+登録したリポジトリのブランチ名と変更件数を表示します。`std:bytes` に対応した[開発版コンパイラ](https://github.com/Cerune-Lang/Cerune/blob/315fd65be165818b08f773be513f102e3acbb359/README.md)を使います。Cerune v0.7.0 には[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)が対応します。
 
-## 試す
+[libgit2 を使う方法](docs/libgit2.md)では、同じ作業ディレクトリを C 関数から読み、Git CLI の結果と照合できます。
+
+## Git CLI で試す
 
 1. [設定例](git.windows.example.json) をリポジトリの外にコピーします。`executable` は Git の絶対パス、`directory` は信頼できる作業ディレクトリの絶対パスに変更します。Windows では `SystemRoot` も環境に合わせます。
 2. Linux では `platform` を `linux`、`environment` を `[]` に変更し、`linux_supervisor` に[監督プログラム](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/docs/design/subprocess-cli.ja.md)の絶対パスを指定します。
@@ -38,8 +40,7 @@ Node.js 20 以降、Git、Cerune を PATH に登録して `node tests/check.cjs`
 
 ### 今後の予定
 
-1. 現在使える Git CLI での集計に加えて、libgit2 で同じ作業ディレクトリを読み、ブランチ名と変更件数を照合します。
-2. ローカルでの作成、ブランチ、コミット、差分、履歴の操作を加えます。リポジトリ間の依存関係とビルド・テスト・配布状況を一覧にします。
-3. リモート作成、PR・MR、Issue、CI は GitHub・GitLab・Forgejo ごとの API で扱います。将来の GUI と AI エージェントからも同じ操作を呼び出せるようにします。
+1. ローカルでの作成、ブランチ、コミット、差分、履歴の操作を加えます。リポジトリ間の依存関係とビルド・テスト・配布状況を一覧にします。
+2. リモート作成、PR・MR、Issue、CI は GitHub・GitLab・Forgejo ごとの API で扱います。将来の GUI と AI エージェントからも同じ操作を呼び出せるようにします。
 
 ライセンスは MIT または Apache-2.0 を選べます。

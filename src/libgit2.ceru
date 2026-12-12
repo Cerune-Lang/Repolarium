@@ -1,0 +1,59 @@
+import "std:env" as env;
+import "std:ffi" as ffi;
+import "std:string" as text;
+
+type Status {
+    repository: string,
+    branch: string,
+    changes: u64,
+}
+
+fn count(borrow bytes: [u8]) -> u64 {
+    mut changes: u64 = 0u64;
+    for (mut i: i64 = 8; i > 0; i = i - 1) {
+        changes = changes * 256u64 + u64(bytes[i - 1]);
+    }
+    return changes;
+}
+
+fn inspect(name: string) -> void {
+    empty: [u8] = array_repeat::<u8>(0u8, 0);
+    result: = ffi::call_bytes(name, borrow empty, 65536u64);
+    if (result.status != ffi::Status::Ok {}) {
+        print(name);
+        print(result.status);
+        print(result.code);
+        return;
+    }
+    size: = array_len(result.bytes);
+    if size <= 8 || result.written != u64(size) {
+        print(name);
+        print("incomplete git status");
+        return;
+    }
+    match text::try_from_utf8(array_copy_range(result.bytes, 8, size)) {
+        text::FromUtf8::Ok { text: branch } => {
+            print(Status { repository: name, branch: branch, changes: count(borrow result.bytes[0..8]) });
+        },
+        text::FromUtf8::Invalid { offset: offset } => {
+            print(name);
+            print("invalid branch encoding");
+        },
+    }
+}
+
+fn main() -> void {
+    if env::arg_count() == 0 {
+        inspect("repo");
+    }
+    for (mut i: i64 = 0; i < env::arg_count(); i = i + 1) {
+        match env::arg(i) {
+            env::Argument::Value { text: name } => {
+                inspect(name);
+            },
+            env::Argument::Missing {} => {
+                print("missing argument");
+            },
+        }
+    }
+}

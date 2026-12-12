@@ -1,0 +1,12 @@
+{
+  "schema": "cerune-ffi-v1",
+  "functions": [
+    {
+      "name": "repo",
+      "library": "C:\\tools\\repolarium\\status.dll",
+      "symbol": "repolarium_status",
+      "abi": "cerune-buffer-v1",
+      "context": "C:\\work\\repo"
+    }
+  ]
+}

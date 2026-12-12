@@ -35,7 +35,8 @@ test('Git matches on all routes, including a failed query and a detached HEAD', 
     config.linux_supervisor = process.env.CERUNE_TEST_PROCESS_SUPERVISOR;
     assert.ok(config.linux_supervisor, 'Set CERUNE_TEST_PROCESS_SUPERVISOR to the Linux supervisor');
   }
-  config.targets = ['outside', 'dirty', 'clean'].map(name => {
+  const names = ['outside', 'dirty', 'clean', 'detached', 'staged'];
+  config.targets = names.map(name => {
     const directory = path.join(base, name);
     fs.mkdirSync(directory);
     if (name !== 'outside') {
@@ -47,23 +48,52 @@ test('Git matches on all routes, including a failed query and a detached HEAD', 
     }
     return { name, executable: exe, directory, environment: Object.entries(env) };
   });
-  const [, { directory: dirty }, { directory: clean }] = config.targets;
-  git(clean, 'checkout', '-q', '--detach');
+  const [, { directory: dirty }, , { directory: detached }, { directory: staged }] = config.targets;
+  git(detached, 'checkout', '-q', '--detach');
+  git(staged, 'checkout', '-qb', 'work/日本語');
+  fs.writeFileSync(path.join(staged, 'tracked'), 'index');
+  git(staged, 'add', 'tracked');
+  fs.writeFileSync(path.join(staged, 'tracked'), 'index and work tree differ');
+  fs.mkdirSync(path.join(staged, 'folder'));
+  for (const file of ['a', 'b']) fs.writeFileSync(path.join(staged, 'folder', file), file);
   fs.writeFileSync(path.join(dirty, 'tracked'), 'modified');
   fs.writeFileSync(path.join(dirty, '日本語 file'), 'new');
   if (!windows) fs.writeFileSync(path.join(dirty, 'a\n? b'), 'newline');
   const count = git(dirty, 'status', '--porcelain=v1', '-z').split('\0').length - 1;
   assert.equal(count, windows ? 2 : 3);
-  const snapshot = () => [dirty, clean].flatMap(dir =>
-    ['.git/HEAD', '.git/index', 'tracked'].map(file => fs.readFileSync(path.join(dir, file))));
+  // Include every file in the isolated work trees, including HEAD, refs and the index.
+  const snapshot = () => config.targets.map(({ directory }) =>
+    fs.readdirSync(directory, { recursive: true }).sort()
+      .filter(file => fs.statSync(path.join(directory, file)).isFile())
+      .map(file => [file, fs.readFileSync(path.join(directory, file))]));
   const before = snapshot();
   const file = path.join(base, 'config.json');
   fs.writeFileSync(file, JSON.stringify(config));
+  const expected = '{repository: "dirty", branch: "main", changes: ' + count + '}\n'
+    + '{repository: "clean", branch: "main", changes: 0}\n'
+    + '{repository: "detached", branch: "(detached)", changes: 0}\n'
+    + '{repository: "staged", branch: "work/日本語", changes: 2}\n';
+  const adapter = process.env.REPOLARIUM_ADAPTER;
+  if (process.env.GITHUB_ACTIONS) assert.ok(adapter, 'CI requires the libgit2 adapter');
+  const bindings = path.join(base, 'functions.json');
+  if (adapter) {
+    assert.ok(path.isAbsolute(adapter));
+    fs.writeFileSync(bindings, JSON.stringify({ schema: 'cerune-ffi-v1',
+      functions: config.targets.map(({ name, directory }) => ({
+        name, context: directory, library: adapter, symbol: 'repolarium_status', abi: 'cerune-buffer-v1',
+      })),
+    }));
+  }
   for (const [route, ...flags] of routes) {
-    const output = run(cerune, [route, 'src/main.ceru', ...flags, '--process-config', file,
-      '--', 'outside', 'dirty', 'clean']);
-    assert.equal(output, 'outside\nCode{value: 128}\n{repository: "dirty", branch: "main", changes: '
-      + count + '}\n{repository: "clean", branch: "(detached)", changes: 0}\n');
+    const output = run(cerune, [route, 'src/main.ceru', ...flags, '--process-config', file, '--', ...names]);
+    assert.equal(output, 'outside\nCode{value: 128}\n' + expected);
     assert.deepEqual(snapshot(), before);
+    if (adapter) {
+      const viaLibrary = run(cerune, [route, 'src/libgit2.ceru', ...flags, '--ffi-config', bindings,
+        '--', 'unregistered', ...names]);
+      assert.equal(viaLibrary, 'unregistered\nUnregistered{}\n0\n'
+        + 'outside\nCallFailed{}\n1\n' + expected);
+      assert.deepEqual(snapshot(), before);
+    }
   }
 });
