@@ -43,10 +43,11 @@ function setup(base) {
     git('add','.');
     git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Fixture');
     if (i===0) {
-      write(files[0],'index\n');
+      git('branch','release/preview');
+      write(files[0],'scene.draw(stars);\n');
       write(files[1],'geometry\n');
       git('add','src');
-      write(files[0],'working\n');
+      write(files[0],'scene.draw(stars, moon);\n');
       write(files[2],'updated\n');
       write('src/palette.ceru','new\n');
       write('tests/星図の表示.ceru','new\n');
@@ -56,7 +57,15 @@ function setup(base) {
       git('add','theme.css');
       write('app.ts','updated\n');
     }
-    if (i===3) write('long-'+ 'a'.repeat(72) + '.md','long path');
+    if (i===3) {
+      write('long-'+ 'a'.repeat(72) + '.md','long path');
+      write('chapter [1].txt','base\n');
+      write('chapter 1.txt','base\n');
+      git('add','--','chapter 1.txt');
+      git('--literal-pathspecs','add','--','chapter [1].txt');
+      write('chapter [1].txt','literal\n'+'line\n'.repeat(42)+'last entry\n');
+      write('chapter 1.txt','unrelated\n');
+    }
     if (i===4) {
       // Three merge stages for the same path, without touching a real worktree.
       const stages=['base','ours','theirs'].map((value,j)=>{
@@ -75,31 +84,38 @@ function setup(base) {
   return file;
 }
 
-test('review independent local worktrees in an offline application page', {timeout:120000}, async t => {
+test('review independent local worktrees in an offline application page', {timeout:240000}, async t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(),'board-test-'));
   t.after(() => fs.rmSync(base,{recursive:true,force:true}));
   const config = setup(base);
   const snapshot = () => fs.readdirSync(base,{recursive:true}).sort()
     .filter(f => fs.statSync(path.join(base,f)).isFile()).map(f=>[f,fs.readFileSync(path.join(base,f))]);
   const before = snapshot();
+  const preferences = fs.mkdtempSync(path.join(os.tmpdir(),'board-prefs-'));
+  t.after(()=>fs.rmSync(preferences,{recursive:true,force:true}));
+  const settings = path.join(preferences,'display.json');
   const source = path.join(root,'src/board.ceru');
   let reference;
   for (const [route,...flags] of [['run'],['run-mir'],['run-mir','--ssa'],['run-vm']]) {
     const output = execFileSync(process.env.CERUNE || 'cerune',
       [route,source,...flags,'--process-config',config,'--',names[0],names[4]],
-      {input:'A\n21\nT\n9000\nsrc/\nA\n101\nA\n24\nQ\n',timeout:30000,windowsHide:true});
+      {input:'S\n9\n0\n2\nF\n12\nF\n12\nA\n2002\nA\n32\nA\n33\nA\n3000\nA\n30\nA\n21\nT\n9000\nsrc/\nA\n101\nA\n24\nA\n11\nA\n11\nQ\n',timeout:60000,windowsHide:true});
     assert.ok(!output.includes(base));
     assert.ok(output.includes('server.py'));
+    assert.ok(output.includes('+scene.draw(stars, moon);'));
+    assert.ok(output.includes('+scene.draw(stars);'));
+    assert.ok(output.includes('Fixture'));
+    assert.ok(output.includes('中断'));
     if (reference) assert.ok(output.equals(reference),route+' produced different frames');
     reference = output;
   }
   const css = fs.readFileSync(path.join(root,'ui/board.css'),'utf8');
-  const app = await launch({executable:process.env.CERUNE, css, headless:true,
+  const app = await launch({executable:process.env.CERUNE, settings, css, headless:true,
     viewport:{width:1360,height:900},
     args:['run',source,'--process-config',config,'--',...names,'Offline']});
   t.after(async () => { app.close(); await app.done; });
   const page = app.page;
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(30000);
   const part = name=>page.locator('[data-part="'+name+'"]');
   const id = n=>page.locator('[data-id="'+n+'"]');
   const files = part('file');
@@ -145,10 +161,31 @@ test('review independent local worktrees in an offline application page', {timeo
   }
   const click = n=>act(()=>id(n).click());
   await part('title').waitFor();
+  await page.getByRole('button',{name:'すべて再読込み'}).waitFor();
+  assert.equal(app.snapshot().filter(e=>e.kind==='tick').length,6);
   assert.equal(await part('title').textContent(),'Asteria');
   assert.equal(await files.count(),5);
   assert.deepEqual(await part('metrics').locator('.number').allTextContents(),['5','2','2','2','0']);
   await view('01-workspace','Asteria の変更5件。scene.ceru にはステージ済みの編集と、その後の編集があります。');
+  await click(2002);
+  assert.equal(await part('scope').textContent(),'src/scene.ceru');
+  assert.match(await part('patch').textContent(),/\+scene.draw\(stars, moon\);/);
+  assert.match(await part('patch').textContent(),/-scene.draw\(stars\);/);
+  await view('06-working','ステージ後に moon を追加した行を確認します。');
+  await click(32);
+  assert.match(await part('patch').textContent(),/\+scene.draw\(stars\);/);
+  assert.ok(!(await part('patch').textContent()).includes('moon'));
+  await click(39);
+  assert.match(await part('patch').textContent(),/geometry/);
+  await click(34);
+  assert.match(await part('patch').textContent(),/release\/preview/);
+  await click(33);
+  assert.match(await part('commit').textContent(),/Fixture/);
+  await click(3000);
+  assert.match(await part('patch').textContent(),/scene.ceru/);
+  await click(38);
+  assert.equal(await part('commit').count(),1);
+  await click(30);
   await click(21);
   assert.equal(await files.count(),2);
   await click(20);
@@ -169,6 +206,8 @@ test('review independent local worktrees in an offline application page', {timeo
   await click(5);
   await click(6);
   await click(7);
+  await click(10);
+  assert.equal(JSON.parse(fs.readFileSync(settings)).values['repolarium.display'],3);
   await view('03-settings','Lumina をピン留めし、行を詰めて夜の配色に切り替えました。');
   await click(7);
   await click(5);
@@ -179,6 +218,26 @@ test('review independent local worktrees in an offline application page', {timeo
   assert.deepEqual(await part('metrics').locator('.number').allTextContents(),['1','0','0','0','1']);
   await view('05-conflict','Celesta のマージ競合。競合したパスはステージ済みや作業ツリーの件数から除きます。');
   await click(103);
+  const literal = part('entry').filter({hasText:'chapter [1].txt'}).getByRole('button',{name:'差分'});
+  await act(()=>literal.click());
+  assert.match(await part('patch').textContent(),/literal/);
+  assert.ok(!(await part('patch').textContent()).includes('unrelated'));
+  const map=id(40);
+  const box=await map.boundingBox();
+  await act(()=>map.click({position:{x:box.width-4,y:box.height/2}}));
+  assert.match(await part('patch').textContent(),/last entry/);
+  await view('10-map','差分の図で末尾を選び、41行目からの変更を表示しました。');
+  await act(()=>map.press('ArrowLeft'));
+  assert.match(await part('patch').textContent(),/literal/);
+  await act(()=>map.press('ArrowRight'));
+  assert.match(await part('patch').textContent(),/last entry/);
+  await click(36);
+  await click(37);
+  assert.match(await part('patch').textContent(),/last entry/);
+  await click(36);
+  assert.match(await part('patch').textContent(),/literal/);
+  await click(30);
+  await click(23);
   for (const width of [1024,821,820,320]) {
     await act(()=>page.setViewportSize({width,height:800}));
     await view();
@@ -195,14 +254,58 @@ test('review independent local worktrees in an offline application page', {timeo
   await click(3);
   assert.equal(await part('files').locator('[aria-pressed=true]').count(),0);
   assert.deepEqual(snapshot(),before);
+  await click(11);
+  await page.getByRole('button',{name:'すべて再読込み'}).waitFor();
+  assert.equal(app.snapshot().filter(e=>e.kind==='tick').length,12);
   await id(8).click();
   await app.done;
   assert.deepEqual(errors,[]);
+  const again = await launch({executable:process.env.CERUNE, settings, css, headless:true,
+    args:['run',source,'--process-config',config,'--','OrbitKit']});
+  try {
+    await again.page.locator('[data-part=compact]').waitFor({timeout:15000});
+    await again.page.getByRole('button',{name:'すべて再読込み'}).waitFor({timeout:15000});
+    assert.equal(await again.page.evaluate(()=>document.body.style.getPropertyValue('--paper')),'#112036');
+    await again.page.locator('[data-id="8"]').click();
+    await again.done;
+  } finally { again.close(); await again.done; }
+  assert.deepEqual(snapshot(),before);
   assert.equal(app.snapshot().at(-1).kind,'exit');
   const trace=JSON.stringify(app.snapshot(),null,2);
+  for(const entry of app.snapshot()) assert.deepEqual(Object.keys(entry).sort(),['frame','kind','target']);
   assert.ok(!trace.includes('src/') && !trace.includes(base) && !trace.includes(names[0]));
+  if (process.env.CERUNE_GUI) {
+    const script = path.join(preferences,'review.txt');
+    const nativeSettings = path.join(preferences,'native.json');
+    const images = path.join(preferences,'native');
+    fs.writeFileSync(script,[
+      'tick','tick','expect Asteria','save 08-list',
+      'click 2002','expect src/scene.ceru','save 07-native',
+      'click 32','click 34','click 33','click 3000','click 30',
+      'click 9000','type src/','enter','expect src/scene.ceru',
+      'click 5','click 6','click 7','click 10','expect 行間と配色を保存しました。','save 09-night','click 101','click 2001','expect chapter [1].txt',
+      'click 40 628 25','expect +last entry','key left','expect +literal','click 8'
+    ].join('\n'));
+    execFileSync(process.env.CERUNE_GUI,[
+      '--replay',script,'--out',images,'--size','1280x930','--settings',nativeSettings,
+      '--style',path.join(root,'ui/board.json'),'--program',process.env.CERUNE || 'cerune',
+      '--','run',source,'--process-config',config,'--',names[0],names[3]
+    ],{timeout:60000,windowsHide:true});
+    assert.equal(JSON.parse(fs.readFileSync(nativeSettings)).values['repolarium.display'],3);
+    assert.deepEqual(snapshot(),before);
+    if (shots.length) {
+      for (const [label,caption,frame] of [
+        ['08-list','Windows 版で作業ツリーを確認します。',4],
+        ['07-native','同じ描画処理でファイルの差分を表示します。',5],
+        ['09-night','検索欄で src/ を絞り込み、夜の配色と行間を保存します。',16]
+      ]) {
+        fs.copyFileSync(path.join(images,label+'.png'),path.join(out,label+'.png'));
+        shots.push({label,caption,frame});
+      }
+    }
+  }
   if (shots.length) {
-    // Only synthetic fixture captions and numeric frame IDs go into the index.
+    // Captions only describe the synthetic fixture.
     fs.writeFileSync(path.join(out,'events.json'),trace+'\n');
     fs.writeFileSync(path.join(out,'index.html'),`<!doctype html>
 <html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width">

@@ -4,6 +4,7 @@ import "std:bytes" as scan;
 import "std:string" as text;
 import "std:option" as opt;
 import "git.ceru" as git;
+import "review.ceru" as review;
 
 fn tag(part: string, value: string) -> void {
     ui::row(part);
@@ -56,11 +57,13 @@ fn repo_row(repo: git::Snapshot, index: i64, active: bool, pinned: bool) -> void
     gem(index % 3);
     ui::column("identity");
     ui::label(repo.name);
-    if repo.error != "" { ui::label("取得できません"); }
+    if repo.error == "pending" { ui::label("未取得"); }
+    else if repo.error != "" { ui::label("取得できません"); }
     else { ui::label(repo.branch); }
     ui::end();
     if pinned { tag("pin", "★"); }
-    if repo.error != "" { tag("warning", "!"); }
+    if repo.error == "pending" { tag("clean", "…"); }
+    else if repo.error != "" { tag("warning", "!"); }
     else if repo.changes != 0 { ui::number(repo.changes); }
     else { tag("clean", "✓"); }
     ui::end();
@@ -91,6 +94,7 @@ fn matches(change: git::Change, filter: i64, query: string) -> bool {
 }
 
 fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
+    ui::row("entry");
     ui::action(1000 + index, reviewed);
     ui::row("file");
     if reviewed { tag("mark", "✓"); }
@@ -106,24 +110,48 @@ fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
     ui::end();
     ui::end();
     ui::end();
+    if !file.untracked && file.path != "(non-UTF-8 path)" { ui::button(2000 + index, "差分"); }
+    ui::end();
 }
 
-fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: string, hide: bool, borrow marks: [bool]) -> void {
+fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: string, hide: bool, borrow marks: [bool], tab: i64, page: review::Page, first: i64, path: string, scanned: i64, total: i64) -> void {
     ui::row("hero");
     ui::column("summary");
     tag("eyebrow", "WORKING TREE");
     tag("title", repo.name);
     if repo.error == "" { tag("branch", repo.branch); }
+    else if repo.error == "pending" { tag("branch", "未取得"); }
     else { tag("warning", repo.error); }
     ui::end();
     facets();
     ui::end();
     ui::row("toolbar");
+    if scanned < total {
+        ui::row("scan");
+        ui::label("読取り中");
+        ui::number(scanned);
+        ui::label("/");
+        ui::number(total);
+        ui::button(11, "中断");
+        ui::end();
+    } else { ui::button(11, "すべて再読込み"); }
     choice(2, "★  ピン留め", pinned);
     ui::button(3, "再読込み");
     ui::end();
     if repo.error != "" {
-        tag("empty", "実行設定と Git の作業ディレクトリを確認してください。");
+        if repo.error == "pending" { tag("empty", "一覧の上から順に確認します。個別に読み込むには「再読込み」を選んでください。"); }
+        else { tag("empty", "実行設定と Git の作業ディレクトリを確認してください。"); }
+        return;
+    }
+    ui::row("tabs");
+    choice(review::FILES, "変更", tab == review::FILES);
+    choice(review::WORK, "作業中の差分", tab == review::WORK);
+    choice(review::INDEX, "ステージ差分", tab == review::INDEX);
+    choice(review::LOG, "履歴", tab == review::LOG || tab == review::COMMIT);
+    choice(review::BRANCHES, "ブランチ", tab == review::BRANCHES);
+    ui::end();
+    if tab != review::FILES {
+        review::show(tab, page, first, path);
         return;
     }
     ui::row("metrics");
@@ -164,12 +192,14 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
     ui::end();
 }
 
-fn settings(compact: bool, dark: bool) -> void {
+fn settings(compact: bool, dark: bool, status: string) -> void {
     ui::column("settings");
     tag("heading", "表示設定");
     choice(6, "行を詰める", compact);
     choice(7, "夜の配色", dark);
-    ui::label("設定と確認印はウィンドウを閉じるまで有効です。再読込みで選択中の確認印が消えます。");
+    ui::button(10, "表示設定を保存");
+    ui::label(status);
+    ui::label("ピンと確認印は今回だけ有効です。再読込みで選択中の確認印が消えます。");
     ui::end();
 }
 
@@ -184,6 +214,11 @@ fn main() -> void {
         event: ui::Event = ui::next_event();
         return;
     }
+    ui::begin("Repolarium", 15726591, 1717332, 2056891);
+    ui::load_setting(9, "repolarium.display", 0);
+    ui::present();
+    restored: ui::Event = ui::next_event();
+    if restored.kind != ui::SETTING { return; }
     mut repos: [git::Snapshot] = array_repeat::<git::Snapshot>(git::failed("repo", ""), size);
     mut pins: [bool] = array_repeat::<bool>(false, size);
     mut marks: [bool] = array_repeat::<bool>(false, size * 128);
@@ -192,15 +227,24 @@ fn main() -> void {
             env::Argument::Value { text: value } => value,
             env::Argument::Missing {} => "repo",
         };
-        repos[i] = git::inspect(name);
+        repos[i] = git::failed(name, "pending");
     }
+    mut scanned: i64 = 0;
     mut active: i64 = 0;
     mut filter: i64 = 20;
     mut query: string = "";
     mut hide: bool = false;
     mut options: bool = false;
-    mut compact: bool = false;
-    mut dark: bool = false;
+    mut compact: bool = restored.x % 2 == 1;
+    mut dark: bool = restored.x >= 2 && restored.x <= 3;
+    mut status: string = "行間と配色を次回も使えます。";
+    if restored.y == ui::DISABLED { status = "保存先は起動時に --settings で指定できます。"; }
+    if restored.y == ui::FAILED { status = "設定ファイルを読み取れませんでした。"; }
+    mut tab: i64 = review::FILES;
+    mut page: review::Page = review::empty("");
+    mut path: string = "";
+    mut revision: string = "";
+    mut first: i64 = 0;
     while true {
         if dark { ui::begin("Repolarium", ui::rgb(17, 32, 54), ui::rgb(221, 238, 255), ui::rgb(146, 205, 255)); }
         else { ui::begin("Repolarium", ui::rgb(239, 247, 255), ui::rgb(26, 52, 84), ui::rgb(31, 98, 187)); }
@@ -222,36 +266,105 @@ fn main() -> void {
             }
         }
         ui::end();
-        if options { settings(compact, dark); }
+        if options { settings(compact, dark, status); }
         ui::row("preferences");
         choice(5, "表示設定", options);
         ui::button(8, "閉じる");
         ui::end();
         ui::end();
         ui::column("detail");
-        details(repos[active], active, pins[active], filter, query, hide, borrow marks[active * 128 .. (active + 1) * 128]);
+        details(repos[active], active, pins[active], filter, query, hide, borrow marks[active * 128 .. (active + 1) * 128], tab, page, first, path, scanned, size);
         ui::end();
         ui::end();
         ui::end();
+        if scanned < size { ui::after(12, 100); }
         ui::present();
         event: ui::Event = ui::next_event();
         if event.kind == ui::CLOSE || event.kind == ui::INVALID { return; }
         id: i64 = event.id;
+        if event.kind == ui::TICK && id == 12 && scanned < size {
+            repos[scanned] = git::inspect(repos[scanned].name);
+            for (mut i: i64 = 0; i < 128; i = i + 1) { marks[scanned * 128 + i] = false; }
+            if scanned == active && tab != review::FILES && repos[active].error == "" {
+                page = review::read(repos[active].name, tab, path, revision);
+                first = 0;
+            }
+            scanned = scanned + 1;
+        }
+        if id == review::MAP && array_len(page.lines) > 40 {
+            if event.kind == ui::POINTER && event.x < review::MAP_WIDTH {
+                // Invert the rounded-down start pixel of each line.
+                first = ((event.x + 1) * array_len(page.lines) - 1) / review::MAP_WIDTH / 40 * 40;
+            }
+            if event.kind == ui::KEY {
+                if event.x == ui::LEFT && first >= 40 { first = first - 40; }
+                if event.x == ui::RIGHT && first + 40 < array_len(page.lines) { first = first + 40; }
+            }
+        }
         if event.kind == ui::SUBMIT && id == 9000 + active { query = event.text; }
         if event.kind == ui::ACTIVATE {
             if id == 8 { return; }
+            if id == 11 {
+                if scanned < size { scanned = size; } else { scanned = 0; }
+            }
+            mut fetch: bool = false;
+            if id == 10 && options {
+                mut value: i64 = 0;
+                if compact { value = value + 1; }
+                if dark { value = value + 2; }
+                ui::begin("Repolarium", 15726591, 1717332, 2056891);
+                ui::save_setting(9, "repolarium.display", value);
+                ui::present();
+                saved: ui::Event = ui::next_event();
+                if saved.kind != ui::SETTING { return; }
+                if saved.y == ui::OK { status = "行間と配色を保存しました。"; }
+                else { status = "保存先と --settings の指定を確認してください。"; }
+            }
+            if id >= review::FILES && id <= review::BRANCHES {
+                tab = id;
+                if tab != review::FILES { query = ""; }
+                if tab != review::WORK && tab != review::INDEX { path = ""; }
+                fetch = tab != review::FILES;
+            }
+            if id == 36 && first >= 40 { first = first - 40; }
+            if id == 37 && first + 40 < array_len(page.lines) { first = first + 40; }
+            if id == 38 { tab = review::LOG; fetch = true; }
+            if id == 39 { path = ""; fetch = true; }
+            if id >= 2000 && id < 2000 + array_len(repos[active].files) {
+                query = "";
+                item: git::Change = repos[active].files[id - 2000];
+                path = item.path;
+                tab = review::WORK;
+                if !item.conflict && (item.work == "." || filter == 21) { tab = review::INDEX; }
+                fetch = true;
+            }
+            if tab == review::LOG && id >= 3000 && id < 3000 + array_len(page.lines) {
+                revision = review::hash(page.lines[id - 3000]);
+                tab = review::COMMIT;
+                fetch = true;
+            }
             if id == 2 { pins[active] = !pins[active]; }
             if id == 3 {
                 repos[active] = git::inspect(repos[active].name);
+                fetch = tab != review::FILES && repos[active].error == "";
                 for (mut i: i64 = 0; i < 128; i = i + 1) { marks[active * 128 + i] = false; }
+            }
+            if fetch {
+                page = review::read(repos[active].name, tab, path, revision);
+                first = 0;
             }
             if id == 4 { hide = !hide; }
             if id == 5 { options = !options; }
+            if (id == 6 || id == 7) && options { status = "保存すると次回の起動時にも反映されます。"; }
             if id == 6 && options { compact = !compact; }
             if id == 7 && options { dark = !dark; }
             if id >= 20 && id <= 24 { filter = id; }
             if id >= 100 && id < 100 + size && active != id - 100 {
                 active = id - 100;
+                tab = review::FILES;
+                page = review::empty("");
+                revision = "";
+                path = "";
                 filter = 20;
                 query = "";
                 hide = false;

@@ -4,13 +4,12 @@
 
 ## 最初の起動
 
-Git、Rust、Node.js 22 以降、Google Chrome を用意します。[CI が使う版](../.github/workflows/ci.yml)の [Cerune](https://github.com/Cerune-Lang/Cerune) を Repolarium の隣に置きます。配置を変える場合は以下のパスを読み替え、テスト用に `CERUNE_ROOT` を Cerune のルートに設定します。
+Git と Rust を用意します。ブラウザ版と自動テストでは Node.js 22 以降と Chrome を使います。[CI が使う版](../.github/workflows/ci.yml)の [Cerune](https://github.com/Cerune-Lang/Cerune) を Repolarium の隣に置きます。配置を変える場合は以下のパスを読み替え、テスト用に `CERUNE_ROOT` を Cerune のルートに設定します。
 
 Repolarium のルートでコンパイラと表示用ホストを準備します。
 
 ```sh
 cargo build --manifest-path ../Cerune/Cargo.toml --locked --bin cerune
-npm ci --prefix ../Cerune/tools/gui --ignore-scripts
 ```
 
 Windows (PowerShell)
@@ -29,9 +28,23 @@ export CERUNE_TEST_PROCESS_SUPERVISOR="$PWD/../Cerune/target/debug/examples/subp
 
 [設定例](../git.windows.example.json)を基に、信頼できる作業ツリーと Git を `../git.json` に登録します。Linux では上の監督プログラムの絶対パスを `linux_supervisor` に記入します。最後の `repo tools` を登録名の並びに置き換えて実行してください。登録名は最大64件です。省略時は `repo` を読みます。
 
+### ブラウザで開く
+
 ```sh
-node ../Cerune/tools/gui/host.mjs --style ui/board.css -- run src/board.ceru --process-config ../git.json -- repo tools
+npm ci --prefix ../Cerune/tools/gui --ignore-scripts
+node ../Cerune/tools/gui/host.mjs --settings ../repolarium-view.json --style ui/board.css -- run src/board.ceru --process-config ../git.json -- repo tools
 ```
+
+### Windows で直接開く
+
+Windows では Cerune の描画プログラムと [配置・配色](../ui/board.json) を使って起動できます。
+
+```sh
+cargo build --release --locked --manifest-path ../Cerune/tools/gui/native/Cargo.toml
+../Cerune/tools/gui/native/target/release/cerune-gui.exe --style ui/board.json --settings ../repolarium-view.json -- run src/board.ceru --process-config ../git.json -- repo tools
+```
+
+起動時には登録先を1件ずつ読み取ります。「中断」で次の読取りを止め、「すべて再読込み」で最初から確認できます。再取得したリポジトリは失敗した場合も確認印を消します。表示設定には専用のローカル JSON ファイルを指定します。今回だけの設定で使うときは `--settings` を省略します。
 
 ## 変更を確認する
 
@@ -42,7 +55,18 @@ node ../Cerune/tools/gui/host.mjs --style ui/board.css -- run src/board.ceru --p
 | パスの一部を入力して Enter | 大文字と小文字を区別して検索。空のまま Enter で解除 |
 | ファイルの行を選ぶ | 確認印を切り替える。「未確認のみ」で残りを表示 |
 | 再読込み | 選択中の Git の状態を再取得し、そのリポジトリの確認印を消す |
-| 表示設定 | 行の高さや配色を切り替える。設定、ピン、確認印はウィンドウを閉じるまで有効 |
+| 表示設定 | 行間と配色を「表示設定を保存」で記録。ピンと確認印はウィンドウを閉じるまで有効 |
+| 差分 | 追跡中のファイルを選ぶ。「作業中の差分」はステージ後の編集、「ステージ差分」は次のコミットに入る変更。「全ファイル」で対象を戻す |
+| 履歴 | 直近30件のコミットを表示。行を選ぶと該当コミットの差分を開く |
+| ブランチ | ローカルの各ブランチ、最終コミットの日付、取得済みの追跡先との進み具合を表示。現在のブランチには星印が付く |
+
+40行を超える差分には全体を示す図が付きます。左から右へ行が進み、上の棒が追加、下の棒が削除、下端の帯が表示中の範囲です。図を押すとその位置を含む40行に移り、左右キーで前後を読めます。
+
+![ステージ後に scene.ceru で moon を引数に加えた例](images/working.png)
+
+[差分の図から41行目へ移動した例](images/map.png) · [Windows で夜の配色を保存した例](images/night.png)
+
+差分やコミットの件名には機密情報が含まれることがあります。画面を共有するときは表示内容を確認してください。操作に応じてローカルの Git を呼び、差分では外部ツールとテキスト変換を無効にします。ファイル名は文字どおりに渡し、`git show` には検査した完全なコミット ID を渡します。信頼できるリポジトリと設定で使用してください。標準出力は1回64 KiBまで、表示は UTF-8 の先頭512行を40行ずつに区切ります。未追跡のファイルは一覧に名前を表示します。
 
 Tab で移動し、Enter で選択できます。確認印は Repolarium のメモリに置きます。Git に対する操作は状態の読取りです。
 
@@ -57,3 +81,5 @@ Tab で移動し、Enter で選択できます。確認印は Repolarium のメ�
 起動コマンドの最初の `--` の前に `--observe` を加えると、画面番号・操作の種類・対象 ID が標準エラーに出ます。[操作テスト](../tests/board.mjs)では、一時リポジトリで同じ操作を HIR・MIR・SSA・VM に渡し、描画命令を照合します。次にオフラインの Chrome で画面を操作し、最後に作業ファイルと Git の管理ファイルを比較します。
 
 `node --test tests/board.mjs` を実行します。環境変数 `BOARD_PREVIEW` を `1` にすると、テスト用の画面と操作記録を `target/gallery/index.html` から確認できます。
+
+Windows では環境変数 `CERUNE_GUI` に `cerune-gui.exe` の絶対パスを指定すると、ウィンドウを開かずに一覧・差分・履歴・ブランチ・検索を操作します。プレビューを有効にすると、描画用メモリから `07-native.png`、`08-list.png`、`09-night.png` を保存します。

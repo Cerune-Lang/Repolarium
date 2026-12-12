@@ -1,0 +1,116 @@
+{
+  "compact": {
+    "font": 14
+  },
+  "comfortable": {
+    "font": 16
+  },
+  "workspace": {
+    "gap": 24
+  },
+  "shelf": {
+    "width": 266,
+    "panel": true,
+    "pad": 16,
+    "gap": 16
+  },
+  "detail": {
+    "grow": true,
+    "gap": 12
+  },
+  "brand": {
+    "font": 22,
+    "accent": true
+  },
+  "identity": {
+    "grow": true
+  },
+  "caption": {
+    "font": 13
+  },
+  "repo": {
+    "gap": 6
+  },
+  "hero": {
+    "pad": 14,
+    "gap": 12,
+    "panel": true
+  },
+  "summary": {
+    "grow": true,
+    "gap": 2
+  },
+  "title": {
+    "font": 32
+  },
+  "eyebrow": {
+    "font": 13,
+    "accent": true
+  },
+  "branch": {
+    "accent": true
+  },
+  "toolbar": {
+    "gap": 10
+  },
+  "metric": {
+    "width": 115,
+    "gap": 4
+  },
+  "card": {
+    "panel": true,
+    "pad": 14,
+    "gap": 14
+  },
+  "heading": {
+    "font": 19,
+    "grow": true
+  },
+  "tools": {
+    "gap": 16
+  },
+  "files": {
+    "gap": 6
+  },
+  "path": {
+    "grow": true
+  },
+  "badges": {
+    "accent": true
+  },
+  "mark": {
+    "width": 18,
+    "accent": true
+  },
+  "preferences": {
+    "gap": 8
+  },
+  "scope": {
+    "accent": true
+  },
+  "patch": {
+    "gap": 2,
+    "font": 16
+  },
+  "hunk": {
+    "accent": true
+  },
+  "footnote": {
+    "font": 14
+  },
+  "file": {
+    "grow": true
+  },
+  "addition": {
+    "lightInk": 27479,
+    "darkInk": 8777675
+  },
+  "deletion": {
+    "lightInk": 10237270,
+    "darkInk": 16755653
+  },
+  "warning": {
+    "lightInk": 10237270,
+    "darkInk": 16755653
+  }
+}
