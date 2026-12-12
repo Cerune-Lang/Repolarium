@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Cerune-Lang/Cerune
-          ref: 977495f6038e0f2263c1fc98d01f802e33509c6b
+          ref: 315fd65be165818b08f773be513f102e3acbb359
           path: Cerune
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.98.0
@@ -32,6 +32,30 @@ jobs:
       - run: cargo build --manifest-path Cerune/Cargo.toml --locked --bin cerune
       - if: runner.os == 'Linux'
         run: cargo build --manifest-path Cerune/Cargo.toml --locked --example subprocess_linux_supervisor
+      - uses: actions/checkout@v7
+        with:
+          repository: libgit2/libgit2
+          ref: 0060d9cf5666f015b1067129bd874c6cc4c9c7ac
+          path: libgit2
+          persist-credentials: false
+      - name: Build libgit2 for local reads
+        shell: bash
+        run: |
+          cmake -S libgit2 -B build -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DBUILD_CLI=OFF -DBUILD_TESTS=OFF \
+            -DUSE_SSH=OFF -DUSE_HTTPS=OFF -DUSE_BUNDLED_ZLIB=ON -DREGEX_BACKEND=builtin \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build --config Release --parallel 4
+          cmake --install build --config Release --prefix "$PWD/installed"
+      - if: runner.os == 'Linux'
+        run: |
+          cc -Wall -Wextra -Werror -fPIC -shared -Iinstalled/include Repolarium/native/status.c \
+            -Linstalled/lib -Wl,-rpath,"$PWD/installed/lib" -lgit2 -o installed/lib/status.so
+          echo "REPOLARIUM_ADAPTER=$PWD/installed/lib/status.so" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        run: |
+          clang -Wall -Wextra -Werror -shared -Iinstalled/include Repolarium/native/status.c installed/lib/git2.lib -o installed/bin/status.dll
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "REPOLARIUM_ADAPTER=$((Resolve-Path installed/bin/status.dll).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append
       - run: node Repolarium/tests/check.cjs
         env:
           CERUNE: ${{ github.workspace }}/Cerune/target/debug/cerune${{ runner.os == 'Windows' && '.exe' || '' }}
