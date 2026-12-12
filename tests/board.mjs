@@ -109,11 +109,29 @@ test('review independent local worktrees in an offline application page', {timeo
   const out=path.join(root,'target/gallery');
   const view = async (label,caption)=>{
     await page.evaluate(()=> document.fonts.ready);
-    const overflow = await page.evaluate(()=>({
-      width:document.documentElement.scrollWidth-innerWidth,
-      clipped:[...document.querySelectorAll('.label,.number,button')].filter(n=>n.scrollWidth>n.clientWidth+1).length
-    }));
-    assert.ok(overflow.width<=1 && overflow.clipped===0,JSON.stringify(overflow));
+    const overflow = await page.evaluate(async ()=>{
+      // Clip rectangles at the viewport and at each scrolling list.
+      const nodes = [...document.querySelectorAll('.label,.number,input')];
+      const boxes = await new Promise(resolve=>{
+        const observer = new IntersectionObserver(entries=>{
+          observer.disconnect();
+          resolve(entries.map(e=>e.intersectionRect));
+        });
+        nodes.forEach(node=>observer.observe(node));
+      });
+      function overlapIn(rects) {
+        return rects.some((a,i)=>rects.slice(i+1).some(b=>
+          Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
+          Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+      }
+      const overlap = overlapIn(boxes);
+      return {
+        overlap, innerWidth,
+        width:document.documentElement.scrollWidth-innerWidth,
+        clipped:[...document.querySelectorAll('.label,.number,button')].filter(n=>n.scrollWidth>n.clientWidth+1).length
+      };
+    });
+    assert.ok(!overflow.overlap && overflow.width<=1 && overflow.clipped===0,JSON.stringify(overflow));
     if(label && process.env.BOARD_PREVIEW==='1'){
       shots.push({label,caption,frame:app.snapshot().at(-1).frame});
       fs.mkdirSync(out,{recursive:true});

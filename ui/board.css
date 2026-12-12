@@ -1,13 +1,13 @@
 /* The scene comes from board.ceru. Colors follow its three theme values. */
 body {
-  --muted: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 80%, var(--paper));
   --rule: color-mix(in srgb, var(--accent) 16%, var(--paper));
   --glass: color-mix(in srgb, var(--paper) 50%, white 8%);
   --card: color-mix(in srgb, var(--paper) 94%, white 6%);
   --soft: color-mix(in srgb, var(--accent) 9%, var(--paper));
-  --teal: color-mix(in srgb, var(--ink) 45%, #00a893);
-  --purple: color-mix(in srgb, var(--ink) 46%, #a178ff);
-  --amber: color-mix(in srgb, var(--ink) 45%, #e56a1a);
+  --teal: color-mix(in srgb, var(--ink) 54%, #00a893);
+  --purple: color-mix(in srgb, var(--ink) 52%, #a178ff);
+  --amber: color-mix(in srgb, var(--ink) 52%, #e56a1a);
   font: 15px/1.55 "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
   background: radial-gradient(ellipse at 85% 0%, color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),
     radial-gradient(ellipse at 8% 80%,#26d4ea17,transparent 56%),var(--paper);
