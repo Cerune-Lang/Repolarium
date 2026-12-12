@@ -2,7 +2,7 @@
 
 [English](bytes.en.md)
 
-[bytes.ceru](../src/bytes.ceru) は Repolarium の通常モジュールです。Git のレコードは NUL で区切られます。たとえば `FF 00 0D 0A` から `00` を探すと位置は 1 です。`00 0D 0A` の範囲だけを渡すと 0 です。
+[std:bytes](https://github.com/Cerune-Lang/Cerune/blob/977495f6038e0f2263c1fc98d01f802e33509c6b/src/standard/bytes.ceru) に `borrow result.stdout` で出力を直接渡します。Git のレコードは NUL で区切られます。たとえば `FF 00 0D 0A` から `00` を探すと位置は 1 です。`00 0D 0A` の範囲だけを渡すと 0 です。
 
 | 関数 | 結果 |
 | --- | --- |
@@ -29,4 +29,4 @@ Windows x64 の公開版で、各方式を 2 回試した後の 7 回の中央�
 | 候補ごとに関数呼出し | 132 | 78 | 98 | 57 |
 | 残りを直接比較 | 61 | 41 | 54 | 32 |
 
-長い検索語の末尾だけが違うと比較が増えます。今後は別の用途でも空の検索語、相対位置、借用の規則が使いやすいか確認し、`std:bytes` への採用を検討します。
+Symnexa の ELF 文字列表でも同じ2関数を使えたため、Cerune の `std:bytes` に採用しました。

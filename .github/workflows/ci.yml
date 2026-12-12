@@ -1,0 +1,38 @@
+name: Git status
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: Repolarium
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Cerune-Lang/Cerune
+          ref: 977495f6038e0f2263c1fc98d01f802e33509c6b
+          path: Cerune
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: cargo build --manifest-path Cerune/Cargo.toml --locked --bin cerune
+      - if: runner.os == 'Linux'
+        run: cargo build --manifest-path Cerune/Cargo.toml --locked --example subprocess_linux_supervisor
+      - run: node Repolarium/tests/check.cjs
+        env:
+          CERUNE: ${{ github.workspace }}/Cerune/target/debug/cerune${{ runner.os == 'Windows' && '.exe' || '' }}
+          CERUNE_TEST_PROCESS_SUPERVISOR: ${{ github.workspace }}/Cerune/target/debug/examples/subprocess_linux_supervisor

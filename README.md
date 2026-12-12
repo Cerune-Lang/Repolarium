@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [実行例](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-Cerune v0.7.0 の子プロセス機能で、登録したリポジトリのブランチ名と変更件数を表示します。
+登録したリポジトリのブランチ名と変更件数を表示します。`std:bytes` に対応した[開発版コンパイラ](https://github.com/Cerune-Lang/Cerune/blob/977495f6038e0f2263c1fc98d01f802e33509c6b/README.md)を使います。Cerune v0.7.0 には[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)が対応します。
 
 ## 試す
 
