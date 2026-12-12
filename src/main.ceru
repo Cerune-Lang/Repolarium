@@ -1,9 +1,6 @@
-import "std:bytes" as scan;
-import "std:option" as opt;
 import "std:env" as env;
 import "std:process" as types;
-import "std:process::run" as process;
-import "std:string" as text;
+import "git.ceru" as git;
 
 type Status {
     repository: string,
@@ -11,64 +8,8 @@ type Status {
     changes: i64,
 }
 
-fn summarize(name: string, borrow bytes: [u8]) -> void {
-    mut branch: string = "";
-    mut changes: i64 = 0;
-    mut start: i64 = 0;
-    nul: [u8; 1] = [0u8];
-    head_key: [u8] = text::to_bytes("# branch.head ");
-    header: [u8] = text::to_bytes("# ");
-    ordinary: [u8] = text::to_bytes("1 ");
-    unmerged: [u8] = text::to_bytes("u ");
-    untracked: [u8] = text::to_bytes("? ");
-    while start < array_len(bytes) {
-        mut end: i64 = start;
-        match scan::find(borrow bytes[start .. array_len(bytes)], borrow nul) {
-            opt::Option::<i64>::Some { value: offset } => {
-                end = start + offset;
-            },
-            opt::Option::<i64>::None {} => {
-                print(name);
-                print("incomplete git status");
-                return;
-            },
-        }
-        if scan::starts_with(borrow bytes[start .. end], borrow head_key) {
-            if branch != "" {
-                print(name);
-                print("duplicate branch");
-                return;
-            }
-            first: i64 = start + array_len(head_key);
-            match text::try_from_utf8(array_copy_range(bytes, first, end)) {
-                text::FromUtf8::Ok { text: head } => {
-                    branch = head;
-                },
-                text::FromUtf8::Invalid { offset: offset } => {
-                    print(name);
-                    print("invalid branch encoding");
-                    return;
-                },
-            }
-        } else if scan::starts_with(borrow bytes[start .. end], borrow ordinary) || scan::starts_with(borrow bytes[start .. end], borrow unmerged) || scan::starts_with(borrow bytes[start .. end], borrow untracked) {
-            changes = changes + 1;
-        } else if !scan::starts_with(borrow bytes[start .. end], borrow header) {
-            print(name);
-            print("unexpected status record");
-            return;
-        }
-        start = end + 1;
-    }
-    if branch == "" {
-        print(name);
-        print("incomplete git status");
-        return;
-    }
-    print(Status { repository: name, branch: branch, changes: changes });
-}
-
 fn inspect(name: string) -> void {
-    result: types::Outcome = process::run(types::Request { target: name, arguments: array_copy(["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=normal", "--ignore-submodules=all"]), stdin: array_repeat::<u8>(0u8, 0), stdout_limit: 65536, stderr_limit: 4096, timeout_ms: 10000, });
+    result: types::Outcome = git::fetch(name);
     match result.report.failure {
         types::Failure::None {} => {},
         types::Failure::Reason { code: code, phase: phase } => {
@@ -92,7 +33,13 @@ fn inspect(name: string) -> void {
         print("incomplete output");
         return;
     }
-    summarize(name, borrow result.stdout);
+    snapshot: git::Snapshot = git::parse(name, borrow result.stdout, false);
+    if snapshot.error != "" {
+        print(name);
+        print(snapshot.error);
+        return;
+    }
+    print(Status { repository: name, branch: snapshot.branch, changes: snapshot.changes });
 }
 
 fn main() -> void {

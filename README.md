@@ -1,12 +1,18 @@
-# Repolarium で Git の状態を読む
+# Repolarium
 
 [English](README.en.md) · [実行例](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-登録したリポジトリのブランチ名と変更件数を表示します。`std:bytes` に対応した[開発版コンパイラ](https://github.com/Cerune-Lang/Cerune/blob/315fd65be165818b08f773be513f102e3acbb359/README.md)を使います。Cerune v0.7.0 には[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)が対応します。
+複数の Git リポジトリを一覧にして、確認が必要なファイルを探す Cerune 製のアプリです。プロジェクトの言語を問わず使えます。
+
+[画面を開く](docs/board.md) · [画面のソース](src/board.ceru) · [Git の読取り処理](src/git.ceru)
+
+![テスト用の Asteria を選択した画面。変更5件のうち scene.ceru にはステージ済みと作業中の編集が両方あります](docs/images/workspace.png)
 
 [libgit2 を使う方法](docs/libgit2.md)では、同じ作業ディレクトリを C 関数から読み、Git CLI の結果と照合できます。
 
 ## Git CLI で試す
+
+画面と CLI は同じ登録先を使います。画面には `std:gui` を含む開発版 Cerune が必要です。Cerune v0.7.0 向けには[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)があります。
 
 1. [設定例](git.windows.example.json) をリポジトリの外にコピーします。`executable` は Git の絶対パス、`directory` は信頼できる作業ディレクトリの絶対パスに変更します。Windows では `SystemRoot` も環境に合わせます。
 2. Linux では `platform` を `linux`、`environment` を `[]` に変更し、`linux_supervisor` に[監督プログラム](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/docs/design/subprocess-cli.ja.md)の絶対パスを指定します。
@@ -26,7 +32,7 @@ cerune run src/main.ceru --process-config ../git.json -- repo
 
 `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch -z --no-renames --untracked-files=normal --ignore-submodules=all` を起動します。シェルを介さず、作業ディレクトリと実行ファイルは登録先から取得します。Git はローカルの設定やフィルターを使うことがあるため、管理しているリポジトリで試してください。
 
-- NUL ごとに 1 レコードを読み、`# branch.head` の値だけを UTF-8 に変換します。ファイル名の空白や改行は件数に影響しません。
+- NUL ごとに 1 レコードを読み、CLI では `# branch.head` の値だけを UTF-8 に変換します。ファイル名の空白や改行は件数に影響しません。
 - 通常の変更、競合、未追跡の各レコードを 1 件と数えます。未追跡ディレクトリはまとめて 1 件、名前変更は削除と追加です。サブモジュールの変更は集計対象外です。
 - 1 回の上限は標準出力 64 KiB、標準エラー 4 KiB、10 秒です。上限超過時は失敗理由を表示し、途中までの出力から件数を推測しません。
 
@@ -41,6 +47,6 @@ Node.js 20 以降、Git、Cerune を PATH に登録して `node tests/check.cjs`
 ### 今後の予定
 
 1. ローカルでの作成、ブランチ、コミット、差分、履歴の操作を加えます。リポジトリ間の依存関係とビルド・テスト・配布状況を一覧にします。
-2. リモート作成、PR・MR、Issue、CI は GitHub・GitLab・Forgejo ごとの API で扱います。将来の GUI と AI エージェントからも同じ操作を呼び出せるようにします。
+2. リモート作成、PR・MR、Issue、CI は GitHub・GitLab・Forgejo ごとの API で扱います。画面と CLI で同じ操作を使えるようにします。
 
 ライセンスは MIT または Apache-2.0 を選べます。
