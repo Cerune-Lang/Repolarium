@@ -1,0 +1,265 @@
+import "std:gui" as ui;
+import "std:env" as env;
+import "std:bytes" as scan;
+import "std:string" as text;
+import "std:option" as opt;
+import "git.ceru" as git;
+
+fn tag(part: string, value: string) -> void {
+    ui::row(part);
+    ui::label(value);
+    ui::end();
+}
+
+fn choice(id: i64, value: string, active: bool) -> void {
+    ui::action(id, active);
+    ui::label(value);
+    ui::end();
+}
+
+fn gem(variant: i64) -> void {
+    mut dark: i64 = ui::rgb(36, 92, 182);
+    mut mid: i64 = ui::rgb(98, 168, 247);
+    if variant == 1 { dark = ui::rgb(17, 120, 129); mid = ui::rgb(64, 188, 180); }
+    if variant == 2 { dark = ui::rgb(90, 78, 180); mid = ui::rgb(148, 144, 239); }
+    ui::canvas(0, 36, 40, "");
+    ui::triangle(18, 0, 36, 10, 18, 20, ui::rgb(161, 223, 255));
+    ui::triangle(0, 10, 18, 0, 18, 20, mid);
+    ui::triangle(18, 20, 36, 10, 36, 30, dark);
+    ui::triangle(18, 40, 18, 20, 36, 30, mid);
+    ui::triangle(0, 10, 18, 20, 0, 30, ui::rgb(112, 205, 238));
+    ui::triangle(0, 30, 18, 20, 18, 40, dark);
+    ui::end();
+}
+
+// Rotational facets around the centre of the drawing.
+fn facets() -> void {
+    x: [i64; 13] = [112, 97, 56, 0, -56, -97, -112, -97, -56, 0, 56, 97, 112];
+    y: [i64; 13] = [0, 56, 97, 112, 97, 56, 0, -56, -97, -112, -97, -56, 0];
+    shades: [i64; 6] = [ui::rgb(167, 213, 255), ui::rgb(118, 182, 249), ui::rgb(214, 248, 255), ui::rgb(108, 156, 235), ui::rgb(197, 221, 255), ui::rgb(93, 204, 230)];
+    ui::canvas(0, 320, 168, "");
+    for (mut i: i64 = 0; i < 12; i = i + 1) {
+        ax: i64 = x[i]; ay: i64 = y[i];
+        bx: i64 = x[i + 1]; by: i64 = y[i + 1];
+        mx: i64 = (ax + bx) / 4; my: i64 = (ay + by) / 4;
+        ui::triangle(180 + ax, 84 + ay, 180 + mx, 84 + my, 180 + bx, 84 + by, shades[(i + 2) % 6]);
+        ui::triangle(180, 84, 180 + ax, 84 + ay, 180 + mx, 84 + my, shades[i % 6]);
+        ui::triangle(180, 84, 180 + mx, 84 + my, 180 + bx, 84 + by, shades[(i + 3) % 6]);
+        ui::line(180, 84, 180 + ax, 84 + ay, 1, ui::rgb(243, 253, 255));
+    }
+    ui::end();
+}
+
+fn repo_row(repo: git::Snapshot, index: i64, active: bool, pinned: bool) -> void {
+    ui::action(100 + index, active);
+    ui::row("repo");
+    gem(index % 3);
+    ui::column("identity");
+    ui::label(repo.name);
+    if repo.error != "" { ui::label("取得できません"); }
+    else { ui::label(repo.branch); }
+    ui::end();
+    if pinned { tag("pin", "★"); }
+    if repo.error != "" { tag("warning", "!"); }
+    else if repo.changes != 0 { ui::number(repo.changes); }
+    else { tag("clean", "✓"); }
+    ui::end();
+    ui::end();
+}
+
+fn metric(id: i64, name: string, count: i64, selected: i64) -> void {
+    ui::action(id, id == selected);
+    ui::column("metric");
+    ui::label(name);
+    ui::number(count);
+    ui::end();
+    ui::end();
+}
+
+fn matches(change: git::Change, filter: i64, query: string) -> bool {
+    if filter == 21 && (change.staged == "." || change.conflict) { return false; }
+    if filter == 22 && (change.work == "." || change.conflict) { return false; }
+    if filter == 23 && !change.untracked { return false; }
+    if filter == 24 && !change.conflict { return false; }
+    if query == "" { return true; }
+    bytes: [u8] = text::to_bytes(change.path);
+    needle: [u8] = text::to_bytes(query);
+    return match scan::find(borrow bytes, borrow needle) {
+        opt::Option::<i64>::Some { value: offset } => true,
+        opt::Option::<i64>::None {} => false,
+    };
+}
+
+fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
+    ui::action(1000 + index, reviewed);
+    ui::row("file");
+    if reviewed { tag("mark", "✓"); }
+    else { tag("mark", ""); }
+    tag("path", file.path);
+    ui::row("badges");
+    if file.conflict { tag("warning", "競合"); }
+    else if file.untracked { tag("new", "未追跡"); }
+    else {
+        if file.staged != "." { tag("staged", concat("ステージ · ", file.staged)); }
+        if file.work != "." { tag("modified", concat("作業中 · ", file.work)); }
+    }
+    ui::end();
+    ui::end();
+    ui::end();
+}
+
+fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: string, hide: bool, borrow marks: [bool]) -> void {
+    ui::row("hero");
+    ui::column("summary");
+    tag("eyebrow", "WORKING TREE");
+    tag("title", repo.name);
+    if repo.error == "" { tag("branch", repo.branch); }
+    else { tag("warning", repo.error); }
+    ui::end();
+    facets();
+    ui::end();
+    ui::row("toolbar");
+    choice(2, "★  ピン留め", pinned);
+    ui::button(3, "再読込み");
+    ui::end();
+    if repo.error != "" {
+        tag("empty", "実行設定と Git の作業ディレクトリを確認してください。");
+        return;
+    }
+    ui::row("metrics");
+    metric(20, "変更ファイル", repo.changes, filter);
+    metric(21, "ステージ済み", repo.staged, filter);
+    metric(22, "作業ツリー", repo.work, filter);
+    metric(23, "未追跡", repo.untracked, filter);
+    metric(24, "競合", repo.conflicts, filter);
+    ui::end();
+    ui::column("card");
+    ui::row("tools");
+    tag("heading", "変更の確認");
+    ui::input(9000 + index, "パスで検索 · Enter");
+    choice(4, "未確認のみ", hide);
+    ui::end();
+    ui::column("files");
+    mut shown: i64 = 0;
+    mut reviewed: i64 = 0;
+    for (mut i: i64 = 0; i < array_len(repo.files); i = i + 1) {
+        if marks[i] { reviewed = reviewed + 1; }
+        if hide && marks[i] { continue; }
+        if matches(repo.files[i], filter, query) {
+            file_row(i, repo.files[i], marks[i]);
+            shown = shown + 1;
+        }
+    }
+    if shown == 0 {
+        if repo.changes == 0 { tag("empty", "変更はありません。"); }
+        else { tag("empty", "条件に合う変更はありません。"); }
+    }
+    ui::end();
+    ui::row("footnote");
+    ui::number(shown);
+    ui::label("件を表示   /   確認済み");
+    ui::number(reviewed);
+    if repo.changes > 128 { ui::label("先頭128件が対象です"); }
+    ui::end();
+    ui::end();
+}
+
+fn settings(compact: bool, dark: bool) -> void {
+    ui::column("settings");
+    tag("heading", "表示設定");
+    choice(6, "行を詰める", compact);
+    choice(7, "夜の配色", dark);
+    ui::label("設定と確認印はウィンドウを閉じるまで有効です。再読込みで選択中の確認印が消えます。");
+    ui::end();
+}
+
+fn main() -> void {
+    mut size: i64 = env::arg_count();
+    if size == 0 { size = 1; }
+    if size > 64 {
+        ui::begin("Repolarium", 16777215, 0, 12345);
+        ui::label("一度に登録できるのは64件までです。");
+        ui::button(1, "閉じる");
+        ui::present();
+        event: ui::Event = ui::next_event();
+        return;
+    }
+    mut repos: [git::Snapshot] = array_repeat::<git::Snapshot>(git::failed("repo", ""), size);
+    mut pins: [bool] = array_repeat::<bool>(false, size);
+    mut marks: [bool] = array_repeat::<bool>(false, size * 128);
+    for (mut i: i64 = 0; i < size; i = i + 1) {
+        name: string = match env::arg(i) {
+            env::Argument::Value { text: value } => value,
+            env::Argument::Missing {} => "repo",
+        };
+        repos[i] = git::inspect(name);
+    }
+    mut active: i64 = 0;
+    mut filter: i64 = 20;
+    mut query: string = "";
+    mut hide: bool = false;
+    mut options: bool = false;
+    mut compact: bool = false;
+    mut dark: bool = false;
+    while true {
+        if dark { ui::begin("Repolarium", ui::rgb(17, 32, 54), ui::rgb(221, 238, 255), ui::rgb(146, 205, 255)); }
+        else { ui::begin("Repolarium", ui::rgb(239, 247, 255), ui::rgb(26, 52, 84), ui::rgb(31, 98, 187)); }
+        if compact { ui::column("compact"); } else { ui::column("comfortable"); }
+        ui::row("workspace");
+        ui::column("shelf");
+        ui::row("brand");
+        gem(0);
+        ui::label("Repolarium");
+        ui::end();
+        ui::row("caption");
+        ui::label("リポジトリ");
+        ui::number(size);
+        ui::end();
+        ui::column("repos");
+        for (mut pass: i64 = 0; pass < 2; pass = pass + 1) {
+            for (mut i: i64 = 0; i < size; i = i + 1) {
+                if pins[i] == (pass == 0) { repo_row(repos[i], i, active == i, pins[i]); }
+            }
+        }
+        ui::end();
+        if options { settings(compact, dark); }
+        ui::row("preferences");
+        choice(5, "表示設定", options);
+        ui::button(8, "閉じる");
+        ui::end();
+        ui::end();
+        ui::column("detail");
+        details(repos[active], active, pins[active], filter, query, hide, borrow marks[active * 128 .. (active + 1) * 128]);
+        ui::end();
+        ui::end();
+        ui::end();
+        ui::present();
+        event: ui::Event = ui::next_event();
+        if event.kind == ui::CLOSE || event.kind == ui::INVALID { return; }
+        id: i64 = event.id;
+        if event.kind == ui::SUBMIT && id == 9000 + active { query = event.text; }
+        if event.kind == ui::ACTIVATE {
+            if id == 8 { return; }
+            if id == 2 { pins[active] = !pins[active]; }
+            if id == 3 {
+                repos[active] = git::inspect(repos[active].name);
+                for (mut i: i64 = 0; i < 128; i = i + 1) { marks[active * 128 + i] = false; }
+            }
+            if id == 4 { hide = !hide; }
+            if id == 5 { options = !options; }
+            if id == 6 && options { compact = !compact; }
+            if id == 7 && options { dark = !dark; }
+            if id >= 20 && id <= 24 { filter = id; }
+            if id >= 100 && id < 100 + size && active != id - 100 {
+                active = id - 100;
+                filter = 20;
+                query = "";
+                hide = false;
+            }
+            if id >= 1000 && id < 1128 {
+                mark: i64 = active * 128 + id - 1000;
+                marks[mark] = !marks[mark];
+            }
+        }
+    }
+}

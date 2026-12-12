@@ -1,8 +1,14 @@
-# Read Git status with Repolarium
+# Repolarium
 
 [日本語](README.md) · [Program](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-Read the branch and change count of registered repositories. Use the [development compiler](https://github.com/Cerune-Lang/Cerune/blob/315fd65be165818b08f773be513f102e3acbb359/README.en.md) with `std:bytes`. For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
+Review local Git worktrees in one window. Repolarium is written in Cerune and works with projects in any language.
+
+[Open the board](docs/board.en.md) · [View code](src/board.ceru) · [Read Git status](src/git.ceru)
+
+![Asteria test workspace with five changed paths. The row for scene.ceru shows both staged and unstaged edits.](docs/images/workspace.png)
+
+The board and CLI share the same Git configuration. The board requires a development build of Cerune with `std:gui`. For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
 
 [Read with libgit2](docs/libgit2.en.md) to compare a C function with Git CLI on the same work tree.
 
@@ -26,7 +32,7 @@ Add another entry to `targets` and pass `-- repo tools` to query both in order. 
 
 The child runs `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch -z --no-renames --untracked-files=normal --ignore-submodules=all`. The registration supplies the executable and directory directly without a shell. Use repositories you control because Git may use local configuration and filters.
 
-- Read one NUL-delimited record at a time. Decode only the `# branch.head` value as UTF-8. Spaces and newlines in paths do not affect the count.
+- Read one NUL-delimited record at a time. The CLI decodes only the `# branch.head` value as UTF-8. Spaces and newlines in paths do not affect the count.
 - Count each ordinary change, conflict or untracked record once. An untracked directory counts once. A rename counts as deletion and addition. Submodule changes are excluded.
 - Each call allows 64 KiB of stdout, 4 KiB of stderr and 10 seconds. On overflow the program reports failure and discards partial counts.
 
@@ -41,6 +47,6 @@ Run `node tests/check.cjs` with Node.js 20+, Git and Cerune on PATH. Set `CERUNE
 ### Plan
 
 1. Add branch, commit, diff, history and repository operations. Map dependencies and build, test and release results across repositories.
-2. Connect PRs, MRs, issues, CI and remote creation through GitHub, GitLab and Forgejo adapters. A GUI and agent tools can use the same operations.
+2. Connect PRs, MRs, issues, CI and remote creation through GitHub, GitLab and Forgejo adapters. Share those operations between the board and the CLI.
 
 Licensed under MIT or Apache-2.0, at your option.

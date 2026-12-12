@@ -9,3 +9,7 @@ roots = ["src"]
 [targets.status]
 kind = "application"
 entry = "src/main.ceru"
+
+[targets.board]
+kind = "application"
+entry = "src/board.ceru"

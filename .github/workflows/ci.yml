@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Cerune-Lang/Cerune
-          ref: 315fd65be165818b08f773be513f102e3acbb359
+          ref: fc7fcddb70367423b70ce093ed155c0ac87f9216
           path: Cerune
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.98.0
@@ -56,7 +56,9 @@ jobs:
           clang -Wall -Wextra -Werror -shared -Iinstalled/include Repolarium/native/status.c installed/lib/git2.lib -o installed/bin/status.dll
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "REPOLARIUM_ADAPTER=$((Resolve-Path installed/bin/status.dll).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append
-      - run: node Repolarium/tests/check.cjs
+      - run: npm ci --prefix Cerune/tools/gui --ignore-scripts --no-audit --no-fund
+      - run: node --test Repolarium/tests/check.cjs Repolarium/tests/board.mjs
         env:
+          CERUNE_ROOT: ${{ github.workspace }}/Cerune
           CERUNE: ${{ github.workspace }}/Cerune/target/debug/cerune${{ runner.os == 'Windows' && '.exe' || '' }}
           CERUNE_TEST_PROCESS_SUPERVISOR: ${{ github.workspace }}/Cerune/target/debug/examples/subprocess_linux_supervisor

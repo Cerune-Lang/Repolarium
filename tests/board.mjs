@@ -1,0 +1,222 @@
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const host = path.resolve(process.env.CERUNE_ROOT || '../Cerune', 'tools/gui/host.mjs');
+const { launch } = await import(pathToFileURL(host));
+const names = ['Asteria', 'OrbitKit', 'Lumina', 'Atlas', 'Celesta'];
+const windows = process.platform === 'win32';
+
+function setup(base) {
+  const gitPath = windows ? execFileSync('where.exe', ['git.exe'], {encoding:'utf8'}).split(/\r?\n/)[0]
+    : process.env.PATH.split(':').map(p => path.resolve(p, 'git')).find(p => fs.existsSync(p));
+  const env = { GIT_CONFIG_NOSYSTEM:'1', GIT_CONFIG_GLOBAL:path.join(base,'empty'), GIT_CEILING_DIRECTORIES:base };
+  if (windows) env.SystemRoot = process.env.SystemRoot;
+  const config = JSON.parse(fs.readFileSync(path.join(root,'git.windows.example.json')));
+  if (!windows) {
+    config.platform = 'linux';
+    config.linux_supervisor = process.env.CERUNE_TEST_PROCESS_SUPERVISOR;
+    assert.ok(config.linux_supervisor);
+  }
+  config.targets = names.map((name,i) => {
+    const directory = path.join(base,name);
+    fs.mkdirSync(directory);
+    function git(...args) {
+      return execFileSync(gitPath,args,{cwd:directory,env,encoding:'utf8',timeout:15000});
+    }
+    function write(p, text) {
+      const file = path.join(directory,p);
+      fs.mkdirSync(path.dirname(file),{recursive:true});
+      fs.writeFileSync(file,text);
+    }
+    git('init','-q','--template=','-b',['feature/sky-map','main','design/layers','docs/guide','main'][i]);
+    const files = [
+      ['src/scene.ceru','src/geometry.ceru','docs/星図の読み方.md','tests/map.ceru'],
+      ['src/lib.rs'], ['app.ts','theme.css'], ['README.md'], ['server.py']
+    ][i];
+    for (const file of files) write(file,'base\n');
+    git('add','.');
+    git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Fixture');
+    if (i===0) {
+      write(files[0],'index\n');
+      write(files[1],'geometry\n');
+      git('add','src');
+      write(files[0],'working\n');
+      write(files[2],'updated\n');
+      write('src/palette.ceru','new\n');
+      write('tests/星図の表示.ceru','new\n');
+    }
+    if (i===2) {
+      write('theme.css','updated\n');
+      git('add','theme.css');
+      write('app.ts','updated\n');
+    }
+    if (i===3) write('long-'+ 'a'.repeat(72) + '.md','long path');
+    if (i===4) {
+      // Three merge stages for the same path, without touching a real worktree.
+      const stages=['base','ours','theirs'].map((value,j)=>{
+        const hash=execFileSync(gitPath,['hash-object','-w','--stdin'],
+          {input:value+'\n',cwd:directory,env,encoding:'utf8',timeout:15000}).trim();
+        return '100644 '+hash+' '+(j+1)+'\tserver.py\n';
+      });
+      git('update-index','--force-remove','server.py');
+      execFileSync(gitPath,['update-index','--index-info'],
+        {input:stages.join(''),cwd:directory,env,timeout:15000});
+    }
+    return {name, executable:gitPath,directory,environment:Object.entries(env)};
+  });
+  const file = path.join(base,'settings.json');
+  fs.writeFileSync(file,JSON.stringify(config));
+  return file;
+}
+
+test('review independent local worktrees in an offline application page', {timeout:120000}, async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(),'board-test-'));
+  t.after(() => fs.rmSync(base,{recursive:true,force:true}));
+  const config = setup(base);
+  const snapshot = () => fs.readdirSync(base,{recursive:true}).sort()
+    .filter(f => fs.statSync(path.join(base,f)).isFile()).map(f=>[f,fs.readFileSync(path.join(base,f))]);
+  const before = snapshot();
+  const source = path.join(root,'src/board.ceru');
+  let reference;
+  for (const [route,...flags] of [['run'],['run-mir'],['run-mir','--ssa'],['run-vm']]) {
+    const output = execFileSync(process.env.CERUNE || 'cerune',
+      [route,source,...flags,'--process-config',config,'--',names[0],names[4]],
+      {input:'A\n21\nT\n9000\nsrc/\nA\n101\nA\n24\nQ\n',timeout:30000,windowsHide:true});
+    assert.ok(!output.includes(base));
+    assert.ok(output.includes('server.py'));
+    if (reference) assert.ok(output.equals(reference),route+' produced different frames');
+    reference = output;
+  }
+  const css = fs.readFileSync(path.join(root,'ui/board.css'),'utf8');
+  const app = await launch({executable:process.env.CERUNE, css, headless:true,
+    viewport:{width:1360,height:900},
+    args:['run',source,'--process-config',config,'--',...names,'Offline']});
+  t.after(async () => { app.close(); await app.done; });
+  const page = app.page;
+  page.setDefaultTimeout(20000);
+  const part = name=>page.locator('[data-part="'+name+'"]');
+  const id = n=>page.locator('[data-id="'+n+'"]');
+  const files = part('file');
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const shots = [];
+  const out=path.join(root,'target/gallery');
+  const view = async (label,caption)=>{
+    await page.evaluate(()=> document.fonts.ready);
+    const overflow = await page.evaluate(async ()=>{
+      // Clip rectangles at the viewport and at each scrolling list.
+      const nodes = [...document.querySelectorAll('.label,.number,input')];
+      const boxes = await new Promise(resolve=>{
+        const observer = new IntersectionObserver(entries=>{
+          observer.disconnect();
+          resolve(entries.map(e=>e.intersectionRect));
+        });
+        nodes.forEach(node=>observer.observe(node));
+      });
+      function overlapIn(rects) {
+        return rects.some((a,i)=>rects.slice(i+1).some(b=>
+          Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
+          Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+      }
+      const overlap = overlapIn(boxes);
+      return {
+        overlap, innerWidth,
+        width:document.documentElement.scrollWidth-innerWidth,
+        clipped:[...document.querySelectorAll('.label,.number,button')].filter(n=>n.scrollWidth>n.clientWidth+1).length
+      };
+    });
+    assert.ok(!overflow.overlap && overflow.width<=1 && overflow.clipped===0,JSON.stringify(overflow));
+    if(label && process.env.BOARD_PREVIEW==='1'){
+      shots.push({label,caption,frame:app.snapshot().at(-1).frame});
+      fs.mkdirSync(out,{recursive:true});
+      await page.screenshot({path:path.join(out,label+'.png'),fullPage:true,animations:'disabled'});
+    }
+  };
+  async function act(operation) {
+    const prev=Number(await page.locator('main').getAttribute('data-frame'));
+    await operation();
+    await page.waitForFunction(old=>Number(document.querySelector('main').dataset.frame)>old,prev);
+  }
+  const click = n=>act(()=>id(n).click());
+  await part('title').waitFor();
+  assert.equal(await part('title').textContent(),'Asteria');
+  assert.equal(await files.count(),5);
+  assert.deepEqual(await part('metrics').locator('.number').allTextContents(),['5','2','2','2','0']);
+  await view('01-workspace','Asteria の変更5件。scene.ceru にはステージ済みの編集と、その後の編集があります。');
+  await click(21);
+  assert.equal(await files.count(),2);
+  await click(20);
+  await act(()=>files.first().click());
+  await click(4);
+  assert.equal(await files.count(),4);
+  await view('02-review','先頭のファイルを確認済みにして「未確認のみ」を選ぶと、残りは4件です。');
+  const search=page.getByRole('searchbox');
+  await search.fill('src/');
+  await act(()=>search.press('Enter'));
+  assert.equal(await files.count(),3);
+  await click(101);
+  assert.equal(await files.count(),0);
+  assert.equal(await part('branch').textContent(),'main');
+  await click(102);
+  await click(2);
+  assert.match(await part('repo').first().textContent(),/^Lumina/);
+  await click(5);
+  await click(6);
+  await click(7);
+  await view('03-settings','Lumina をピン留めし、行を詰めて夜の配色に切り替えました。');
+  await click(7);
+  await click(5);
+  await click(104);
+  await click(24);
+  assert.equal(await part('path').textContent(),'server.py');
+  assert.equal(await part('badges').textContent(),'競合');
+  assert.deepEqual(await part('metrics').locator('.number').allTextContents(),['1','0','0','0','1']);
+  await view('05-conflict','Celesta のマージ競合。競合したパスはステージ済みや作業ツリーの件数から除きます。');
+  await click(103);
+  for (const width of [1024,821,820,320]) {
+    await act(()=>page.setViewportSize({width,height:800}));
+    await view();
+  }
+  await act(()=>page.setViewportSize({width:390,height:844}));
+  await view('04-narrow','幅390pxの表示。長いファイル名を折り返し、変更の種類を次の行に置きます。');
+  await click(105);
+  assert.match(await part('summary').textContent(),/未登録/);
+  assert.equal(await files.count(),0);
+  assert.equal(await part('metrics').count(),0);
+  await click(100);
+  assert.equal(await files.count(),5);
+  assert.equal(await part('files').locator('[aria-pressed=true]').count(),1);
+  await click(3);
+  assert.equal(await part('files').locator('[aria-pressed=true]').count(),0);
+  assert.deepEqual(snapshot(),before);
+  await id(8).click();
+  await app.done;
+  assert.deepEqual(errors,[]);
+  assert.equal(app.snapshot().at(-1).kind,'exit');
+  const trace=JSON.stringify(app.snapshot(),null,2);
+  assert.ok(!trace.includes('src/') && !trace.includes(base) && !trace.includes(names[0]));
+  if (shots.length) {
+    // Only synthetic fixture captions and numeric frame IDs go into the index.
+    fs.writeFileSync(path.join(out,'events.json'),trace+'\n');
+    fs.writeFileSync(path.join(out,'index.html'),`<!doctype html>
+<html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'">
+<title>Repolarium ｜ 操作記録</title>
+<style>
+body{font:16px/1.65 system-ui;color:#17334f;background:#eff6ff;max-width:1100px;margin:2rem auto;padding:0 1rem}
+figure{margin:2rem 0} img{display:block;max-width:100%;border-radius:1rem;box-shadow:0 8px 24px #2e57991a}
+figcaption{margin-bottom:.7rem} a,b{color:#175bb0}
+</style>
+<h1>Repolarium</h1>
+<p>テスト用の Git リポジトリで操作した記録です。画像を開くと原寸で確認できます。<a href="events.json">イベント記録</a></p>
+${shots.map(({label,caption,frame})=>`<figure><figcaption><b>画面 ${frame}</b>　${caption}</figcaption>
+<a href="${label}.png"><img src="${label}.png" alt="${caption}"></a></figure>`).join('\n')}
+</html>\n`);
+  }
+});
