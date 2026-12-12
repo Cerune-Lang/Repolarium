@@ -4,13 +4,12 @@
 
 ## First launch
 
-Install Git, Rust, Node.js 22 or later and Google Chrome. Check out [Cerune](https://github.com/Cerune-Lang/Cerune) at the [revision used by CI](../.github/workflows/ci.yml) next to Repolarium. For another location, adjust the paths and set `CERUNE_ROOT` to the Cerune checkout for tests.
+Install Git and Rust. For the browser and automated tests, also install Node.js 22+ and Chrome. Check out [Cerune](https://github.com/Cerune-Lang/Cerune) at the [revision used by CI](../.github/workflows/ci.yml) next to Repolarium. For another location, adjust the paths and set `CERUNE_ROOT` to the Cerune checkout for tests.
 
 Prepare the compiler and display host from the Repolarium root.
 
 ```sh
 cargo build --manifest-path ../Cerune/Cargo.toml --locked --bin cerune
-npm ci --prefix ../Cerune/tools/gui --ignore-scripts
 ```
 
 Windows (PowerShell)
@@ -29,9 +28,23 @@ export CERUNE_TEST_PROCESS_SUPERVISOR="$PWD/../Cerune/target/debug/examples/subp
 
 Use the [sample configuration](../git.windows.example.json) to register Git and trusted worktrees in `../git.json`. On Linux, set `linux_supervisor` to the absolute path of the supervisor built above. Replace `repo tools` with up to 64 registered names in display order. The default is `repo`.
 
+### Open in a browser
+
 ```sh
-node ../Cerune/tools/gui/host.mjs --style ui/board.css -- run src/board.ceru --process-config ../git.json -- repo tools
+npm ci --prefix ../Cerune/tools/gui --ignore-scripts
+node ../Cerune/tools/gui/host.mjs --settings ../repolarium-view.json --style ui/board.css -- run src/board.ceru --process-config ../git.json -- repo tools
 ```
+
+### Open directly on Windows
+
+On Windows, build the Cerune renderer and use the [native layout and colors](../ui/board.json).
+
+```sh
+cargo build --release --locked --manifest-path ../Cerune/tools/gui/native/Cargo.toml
+../Cerune/tools/gui/native/target/release/cerune-gui.exe --style ui/board.json --settings ../repolarium-view.json -- run src/board.ceru --process-config ../git.json -- repo tools
+```
+
+At startup, the board reads one repository at a time. Use 中断 to stop between reads or すべて再読込み to start a fresh scan. Each successful or failed refresh clears review marks for that repository. The display preferences file is a dedicated local JSON file. Omit `--settings` for a temporary session.
 
 ## Review changes
 
@@ -42,7 +55,18 @@ node ../Cerune/tools/gui/host.mjs --style ui/board.css -- run src/board.ceru --p
 | Search field | Enter a case-sensitive path fragment and press Enter. Submit an empty field to clear |
 | File row | Toggle the review mark. 未確認のみ shows what remains |
 | 再読込み | Refresh the current worktree and clear its review marks |
-| 表示設定 | Toggle compact rows and night colors. Preferences, pins and review marks last until the window closes |
+| 表示設定 | Save compact rows and night colors with 表示設定を保存. Pins and marks last until the window closes |
+| 差分 | Inspect a tracked path. Switch between 作業中の差分 (worktree vs index) and ステージ差分 (index vs HEAD). 全ファイル clears the path |
+| 履歴 | Browse up to 30 recent commits. Select a row to inspect its patch |
+| ブランチ | Local branch tips, dates and upstream status from the last fetch. The current branch has a star |
+
+Diffs longer than 40 lines have a map. Lines run from left to right, with additions above the axis, deletions below and a band along the bottom for the current page. Click a position to open its page or use the left and right arrows to step through pages.
+
+![The working copy adds moon to the staged version of scene.ceru](images/working.png)
+
+[Jump to line 41 with the map](images/map.png) · [Save the dark palette on Windows](images/night.png)
+
+Diffs and subjects can include private text. Check the screen before sharing. The app runs local Git on demand. It disables external diff and text conversion, treats path arguments literally, and passes only a validated full object ID to `git show`. Keep using trusted repositories and Git configuration. Each response allows 64 KiB of stdout. Browse up to 512 UTF-8 lines in pages of 40. Untracked files appear in the list only.
 
 Use Tab to move and Enter to select. Repolarium keeps review marks in memory and uses Git for read-only status queries.
 
@@ -57,3 +81,5 @@ Stage `scene.ceru` and edit it again. It contributes to both staged and working 
 Add `--observe` before the first `--` to log frame numbers, event kinds and target IDs to stderr. The [interaction test](../tests/board.mjs) replays the same input through HIR, MIR, SSA and VM on temporary repositories and compares drawing commands. It then operates the board in offline Chrome and checks working files and Git metadata.
 
 Run `node --test tests/board.mjs`. Set `BOARD_PREVIEW` to `1` to view the resulting test images and event log from `target/gallery/index.html`.
+
+On Windows, set `CERUNE_GUI` to the absolute path of `cerune-gui.exe` to test the list, diff, history, branches and search in memory. Previews save `07-native.png`, `08-list.png` and `09-night.png` directly from the application buffer.

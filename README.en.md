@@ -2,7 +2,7 @@
 
 [日本語](README.md) · [Program](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-Review local Git worktrees in one window. Repolarium is written in Cerune and works with projects in any language.
+Review changes, diffs, history and branches across local Git worktrees in one window. Repolarium is written in Cerune and works with projects in any language.
 
 [Open the board](docs/board.en.md) · [View code](src/board.ceru) · [Read Git status](src/git.ceru)
 
@@ -46,7 +46,7 @@ Run `node tests/check.cjs` with Node.js 20+, Git and Cerune on PATH. Set `CERUNE
 
 ### Plan
 
-1. Add branch, commit, diff, history and repository operations. Map dependencies and build, test and release results across repositories.
+1. Add repository and branch creation, staging and commits. Map dependencies and build, test and release results across repositories.
 2. Connect PRs, MRs, issues, CI and remote creation through GitHub, GitLab and Forgejo adapters. Share those operations between the board and the CLI.
 
 Licensed under MIT or Apache-2.0, at your option.

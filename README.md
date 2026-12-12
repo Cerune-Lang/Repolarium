@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [実行例](src/main.ceru) · [Issue #456](https://github.com/Cerune-Lang/Cerune/issues/456)
 
-複数の Git リポジトリを一覧にして、確認が必要なファイルを探す Cerune 製のアプリです。プロジェクトの言語を問わず使えます。
+複数の Git リポジトリの変更、差分、履歴、ブランチを見渡せる Cerune 製のアプリです。プロジェクトの言語を問わず使えます。
 
 [画面を開く](docs/board.md) · [画面のソース](src/board.ceru) · [Git の読取り処理](src/git.ceru)
 
@@ -46,7 +46,7 @@ Node.js 20 以降、Git、Cerune を PATH に登録して `node tests/check.cjs`
 
 ### 今後の予定
 
-1. ローカルでの作成、ブランチ、コミット、差分、履歴の操作を加えます。リポジトリ間の依存関係とビルド・テスト・配布状況を一覧にします。
+1. リポジトリやブランチの作成、ステージ、コミットの操作を加えます。リポジトリ間の依存関係とビルド・テスト・配布状況を一覧にします。
 2. リモート作成、PR・MR、Issue、CI は GitHub・GitLab・Forgejo ごとの API で扱います。画面と CLI で同じ操作を使えるようにします。
 
 ライセンスは MIT または Apache-2.0 を選べます。
