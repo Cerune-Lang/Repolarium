@@ -1,0 +1,11 @@
+schema = 1
+
+[project]
+name = "repolarium"
+
+[sources]
+roots = ["src"]
+
+[targets.status]
+kind = "application"
+entry = "src/main.ceru"
