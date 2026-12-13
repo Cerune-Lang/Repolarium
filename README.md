@@ -12,7 +12,7 @@
 
 ## Git CLI で試す
 
-画面と CLI は同じ登録先を使います。画面には `std:gui` を含む開発版 Cerune が必要です。Cerune v0.7.0 向けには[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)があります。
+画面と CLI は同じ登録先を使います。画面では Cerune v0.10.0 の `std:process::task` を使い、Git の読取り中に別のリポジトリを選んだり、中断したりできます。[v0.9.x 向けの版](https://github.com/Cerune-Lang/Repolarium/tree/19c4891)もあります。Cerune v0.7.0 向けには[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)があります。
 
 1. [設定例](git.windows.example.json) をリポジトリの外にコピーします。`executable` は Git の絶対パス、`directory` は信頼できる作業ディレクトリの絶対パスに変更します。Windows では `SystemRoot` も環境に合わせます。
 2. Linux では `platform` を `linux`、`environment` を `[]` に変更し、`linux_supervisor` に[監督プログラム](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/docs/design/subprocess-cli.ja.md)の絶対パスを指定します。

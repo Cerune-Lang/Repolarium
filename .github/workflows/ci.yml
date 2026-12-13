@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Cerune-Lang/Cerune
-          ref: f9c080fba449d6875f3e0ec99aa4676f3b50de2a
+          ref: 3c23ea5913ad476ab56f14d974d8841e815ada5c
           path: Cerune
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.98.0

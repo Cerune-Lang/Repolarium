@@ -1,4 +1,7 @@
 import "std:gui" as ui;
+import "std:task" as task;
+import "std:process" as process;
+import "std:process::task" as jobs;
 import "std:env" as env;
 import "std:bytes" as scan;
 import "std:string" as text;
@@ -230,6 +233,9 @@ fn main() -> void {
         repos[i] = git::failed(name, "pending");
     }
     mut scanned: i64 = 0;
+    mut ticket: u64 = 0;
+    // Only this row can receive the reply. -1 drains an obsolete ticket.
+    mut owner: i64 = -1;
     mut active: i64 = 0;
     mut filter: i64 = 20;
     mut query: string = "";
@@ -247,6 +253,18 @@ fn main() -> void {
     mut first: i64 = 0;
     mut find: review::Find = review::clear(42);
     while true {
+        if ticket == 0u64 && scanned < size {
+            started: = jobs::start(git::status_request(repos[scanned].name));
+            ticket = started.id;
+            if ticket != 0u64 { owner = scanned; }
+            else {
+                mut reason: string = "Git の準備に失敗しました";
+                if (started.state == task::State::Unconfigured {}) { reason = "実行設定が必要です"; }
+                repos[scanned] = git::failed(repos[scanned].name, reason);
+                for (mut i: i64 = 0; i < 128; i = i + 1) { marks[scanned * 128 + i] = false; }
+                scanned = scanned + 1;
+            }
+        }
         if dark { ui::begin("Repolarium", ui::rgb(17, 32, 54), ui::rgb(221, 238, 255), ui::rgb(146, 205, 255)); }
         else { ui::begin("Repolarium", ui::rgb(239, 247, 255), ui::rgb(26, 52, 84), ui::rgb(31, 98, 187)); }
         if compact { ui::column("compact"); } else { ui::column("comfortable"); }
@@ -278,20 +296,41 @@ fn main() -> void {
         ui::end();
         ui::end();
         ui::end();
-        if scanned < size { ui::after(12, 100); }
+        if scanned < size || ticket != 0u64 { ui::after(12, 100); }
         ui::present();
         event: ui::Event = ui::next_event();
         if event.kind == ui::CLOSE || event.kind == ui::INVALID { return; }
         id: i64 = event.id;
-        if event.kind == ui::TICK && id == 12 && scanned < size {
-            repos[scanned] = git::inspect(repos[scanned].name);
-            for (mut i: i64 = 0; i < 128; i = i + 1) { marks[scanned * 128 + i] = false; }
-            if scanned == active && tab != review::FILES && repos[active].error == "" {
-                page = review::read(repos[active].name, tab, path, revision);
-                first = 0;
-                find = review::reset_field(find.field);
+        if event.kind == ui::TICK && id == 12 && ticket != 0u64 {
+            match jobs::poll(ticket) {
+                task::Poll::<process::Outcome>::Pending {} => {},
+                task::Poll::<process::Outcome>::Cancelling {} => {},
+                task::Poll::<process::Outcome>::Ready { value: result } => {
+                    if owner >= 0 { repos[owner] = git::snapshot(repos[owner].name, result); }
+                    ticket = 0u64;
+                },
+                task::Poll::<process::Outcome>::Cancelled { value: partial } => {
+                    ticket = 0u64;
+                },
+                task::Poll::<process::Outcome>::Unknown {} => {
+                    if owner >= 0 { repos[owner] = git::failed(repos[owner].name, "受付番号が無効です"); }
+                    ticket = 0u64;
+                },
+                task::Poll::<process::Outcome>::Unavailable {} => {
+                    if owner >= 0 { repos[owner] = git::failed(repos[owner].name, "Git の結果を取得できません"); }
+                    ticket = 0u64;
+                },
             }
-            scanned = scanned + 1;
+            if ticket == 0u64 && owner >= 0 {
+                for (mut i: i64 = 0; i < 128; i = i + 1) { marks[owner * 128 + i] = false; }
+                if owner == active && tab != review::FILES && repos[active].error == "" {
+                    page = review::read(repos[active].name, tab, path, revision);
+                    first = 0;
+                    find = review::reset_field(find.field);
+                }
+                scanned = owner + 1;
+                owner = -1;
+            }
         }
         if event.kind == ui::SUBMIT && id == find.field {
             find = review::search(borrow page.lines, find.field, event.text);
@@ -316,7 +355,14 @@ fn main() -> void {
         if event.kind == ui::ACTIVATE {
             if id == 8 { return; }
             if id == 11 {
-                if scanned < size { scanned = size; } else { scanned = 0; }
+                if scanned < size {
+                    if ticket != 0u64 {
+                        owner = -1;
+                        cancellation: = jobs::cancel(ticket);
+                        if (cancellation == task::State::Unavailable {}) { ticket = 0u64; }
+                    }
+                    scanned = size;
+                } else { scanned = 0; }
             }
             mut fetch: bool = false;
             if id == 10 && options {
@@ -356,6 +402,12 @@ fn main() -> void {
             }
             if id == 2 { pins[active] = !pins[active]; }
             if id == 3 {
+                if owner == active {
+                    owner = -1;
+                    scanned = scanned + 1;
+                    cancellation: = jobs::cancel(ticket);
+                    if (cancellation == task::State::Unavailable {}) { ticket = 0u64; }
+                }
                 repos[active] = git::inspect(repos[active].name);
                 fetch = tab != review::FILES && repos[active].error == "";
                 for (mut i: i64 = 0; i < 128; i = i + 1) { marks[active * 128 + i] = false; }
