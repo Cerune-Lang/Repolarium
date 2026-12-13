@@ -13,7 +13,7 @@ const names = ['Asteria', 'OrbitKit', 'Lumina', 'Atlas', 'Celesta'];
 const windows = process.platform === 'win32';
 
 function setup(base) {
-  const gitPath = windows ? execFileSync('where.exe', ['git.exe'], {encoding:'utf8'}).split(/\r?\n/)[0]
+  const gitPath = windows ? execFileSync('where.exe', ['git.exe'], {windowsHide:true,encoding:'utf8'}).split(/\r?\n/)[0]
     : process.env.PATH.split(':').map(p => path.resolve(p, 'git')).find(p => fs.existsSync(p));
   const env = { GIT_CONFIG_NOSYSTEM:'1', GIT_CONFIG_GLOBAL:path.join(base,'empty'), GIT_CEILING_DIRECTORIES:base };
   if (windows) env.SystemRoot = process.env.SystemRoot;
@@ -27,7 +27,7 @@ function setup(base) {
     const directory = path.join(base,name);
     fs.mkdirSync(directory);
     function git(...args) {
-      return execFileSync(gitPath,args,{cwd:directory,env,encoding:'utf8',timeout:15000});
+      return execFileSync(gitPath,args,{cwd:directory,windowsHide:true,env,encoding:'utf8',timeout:15000});
     }
     function write(p, text) {
       const file = path.join(directory,p);
@@ -63,19 +63,19 @@ function setup(base) {
       write('chapter 1.txt','base\n');
       git('add','--','chapter 1.txt');
       git('--literal-pathspecs','add','--','chapter [1].txt');
-      write('chapter [1].txt','literal\n'+'line\n'.repeat(42)+'last entry\n');
+      write('chapter [1].txt','literal 月🌙 月🌙\n'+'line\n'.repeat(42)+'last entry 月🌙\n');
       write('chapter 1.txt','unrelated\n');
     }
     if (i===4) {
       // Three merge stages for the same path, without touching a real worktree.
       const stages=['base','ours','theirs'].map((value,j)=>{
         const hash=execFileSync(gitPath,['hash-object','-w','--stdin'],
-          {input:value+'\n',cwd:directory,env,encoding:'utf8',timeout:15000}).trim();
+          {input:value+'\n',cwd:directory,windowsHide:true,env,encoding:'utf8',timeout:15000}).trim();
         return '100644 '+hash+' '+(j+1)+'\tserver.py\n';
       });
       git('update-index','--force-remove','server.py');
       execFileSync(gitPath,['update-index','--index-info'],
-        {input:stages.join(''),cwd:directory,env,timeout:15000});
+        {input:stages.join(''),cwd:directory,windowsHide:true,env,timeout:15000});
     }
     return {name, executable:gitPath,directory,environment:Object.entries(env)};
   });
@@ -99,12 +99,13 @@ test('review independent local worktrees in an offline application page', {timeo
   for (const [route,...flags] of [['run'],['run-mir'],['run-mir','--ssa'],['run-vm']]) {
     const output = execFileSync(process.env.CERUNE || 'cerune',
       [route,source,...flags,'--process-config',config,'--',names[0],names[4]],
-      {input:'S\n9\n0\n2\nF\n12\nF\n12\nA\n2002\nA\n32\nA\n33\nA\n3000\nA\n30\nA\n21\nT\n9000\nsrc/\nA\n101\nA\n24\nA\n11\nA\n11\nQ\n',timeout:60000,windowsHide:true});
+      {input:'S\n9\n0\n2\nF\n12\nF\n12\nA\n2002\nT\n41\nstars\nA\n44\nA\n43\nA\n32\nA\n33\nA\n3000\nA\n30\nA\n21\nT\n9000\nsrc/\nA\n101\nA\n24\nA\n11\nA\n11\nQ\n',timeout:60000,windowsHide:true});
     assert.ok(!output.includes(base));
     assert.ok(output.includes('server.py'));
     assert.ok(output.includes('+scene.draw(stars, moon);'));
     assert.ok(output.includes('+scene.draw(stars);'));
     assert.ok(output.includes('Fixture'));
+    assert.ok(output.includes('次の一致'));
     assert.ok(output.includes('中断'));
     if (reference) assert.ok(output.equals(reference),route+' produced different frames');
     reference = output;
@@ -222,6 +223,34 @@ test('review independent local worktrees in an offline application page', {timeo
   await act(()=>literal.click());
   assert.match(await part('patch').textContent(),/literal/);
   assert.ok(!(await part('patch').textContent()).includes('unrelated'));
+  const diffInput=page.getByPlaceholder('差分を検索 · Enter');
+  const find=async value=>{
+    await diffInput.fill(value);
+    await act(()=>diffInput.press('Enter'));
+  };
+  await find('月🌙');
+  assert.deepEqual(await part('find').locator('.number').allTextContents(),['1','2']);
+  assert.equal(await part('hit').textContent(),'+literal 月🌙 月🌙');
+  await click(44);
+  assert.equal(await part('hit').textContent(),'+last entry 月🌙');
+  await view('11-search','差分の本文から「月🌙」を探し、2件目の行に移動しました。');
+  await click(44);
+  assert.match(await part('hit').textContent(),/literal/);
+  await click(43);
+  assert.match(await part('hit').textContent(),/last entry/);
+  await act(()=>page.setViewportSize({width:375,height:760}));
+  await view();
+  await act(()=>page.setViewportSize({width:1360,height:900}));
+  await find('absent-private-query');
+  assert.match(await part('find').textContent(),/一致する行がありません/);
+  assert.equal(await part('hit').count(),0);
+  await find('');
+  assert.equal(await id(44).count(),0);
+  await find('literal');
+  await click(32);
+  assert.equal(await diffInput.inputValue(),'');
+  assert.equal(await part('hit').count(),0);
+  await click(31);
   const map=id(40);
   const box=await map.boundingBox();
   await act(()=>map.click({position:{x:box.width-4,y:box.height/2}}));
@@ -273,6 +302,7 @@ test('review independent local worktrees in an offline application page', {timeo
   assert.equal(app.snapshot().at(-1).kind,'exit');
   const trace=JSON.stringify(app.snapshot(),null,2);
   for(const entry of app.snapshot()) assert.deepEqual(Object.keys(entry).sort(),['frame','kind','target']);
+  assert.ok(!trace.includes('absent-private-query') && !trace.includes('月🌙'));
   assert.ok(!trace.includes('src/') && !trace.includes(base) && !trace.includes(names[0]));
   if (process.env.CERUNE_GUI) {
     const script = path.join(preferences,'review.txt');
@@ -284,7 +314,9 @@ test('review independent local worktrees in an offline application page', {timeo
       'click 32','click 34','click 33','click 3000','click 30',
       'click 9000','type src/','enter','expect src/scene.ceru',
       'click 5','click 6','click 7','click 10','expect 行間と配色を保存しました。','save 09-night','click 101','click 2001','expect chapter [1].txt',
-      'click 40 628 25','expect +last entry','key left','expect +literal','click 8'
+      'click 40 628 25','expect +last entry 月🌙','key left','expect +literal 月🌙 月🌙',
+      'click 41','type 月🌙','enter','expect 前の一致','click 44','expect +last entry 月🌙',
+      'scroll 400','key pageup','click 43','expect +literal 月🌙 月🌙','click 8'
     ].join('\n'));
     execFileSync(process.env.CERUNE_GUI,[
       '--replay',script,'--out',images,'--size','1280x930','--settings',nativeSettings,
