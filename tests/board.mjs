@@ -316,7 +316,7 @@ test('review independent local worktrees in an offline application page', {timeo
       'click 5','click 6','click 7','click 10','expect 行間と配色を保存しました。','save 09-night','click 101','click 2001','expect chapter [1].txt',
       'click 40 628 25','expect +last entry 月🌙','key left','expect +literal 月🌙 月🌙',
       'click 41','type 月🌙','enter','expect 前の一致','click 44','expect +last entry 月🌙',
-      'scroll 400','key pageup','click 43','expect +literal 月🌙 月🌙','click 8'
+      'scroll 400','scroll -400','click 43','expect +literal 月🌙 月🌙','click 8'
     ].join('\n'));
     execFileSync(process.env.CERUNE_GUI,[
       '--replay',script,'--out',images,'--size','1280x930','--settings',nativeSettings,
