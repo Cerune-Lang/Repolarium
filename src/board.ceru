@@ -114,7 +114,7 @@ fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
     ui::end();
 }
 
-fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: string, hide: bool, borrow marks: [bool], tab: i64, page: review::Page, first: i64, path: string, scanned: i64, total: i64) -> void {
+fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: string, hide: bool, borrow marks: [bool], tab: i64, page: review::Page, first: i64, path: string, find: review::Find, scanned: i64, total: i64) -> void {
     ui::row("hero");
     ui::column("summary");
     tag("eyebrow", "WORKING TREE");
@@ -151,7 +151,7 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
     choice(review::BRANCHES, "ブランチ", tab == review::BRANCHES);
     ui::end();
     if tab != review::FILES {
-        review::show(tab, page, first, path);
+        review::show(tab, page, first, path, find);
         return;
     }
     ui::row("metrics");
@@ -245,6 +245,7 @@ fn main() -> void {
     mut path: string = "";
     mut revision: string = "";
     mut first: i64 = 0;
+    mut find: review::Find = review::clear(42);
     while true {
         if dark { ui::begin("Repolarium", ui::rgb(17, 32, 54), ui::rgb(221, 238, 255), ui::rgb(146, 205, 255)); }
         else { ui::begin("Repolarium", ui::rgb(239, 247, 255), ui::rgb(26, 52, 84), ui::rgb(31, 98, 187)); }
@@ -273,7 +274,7 @@ fn main() -> void {
         ui::end();
         ui::end();
         ui::column("detail");
-        details(repos[active], active, pins[active], filter, query, hide, borrow marks[active * 128 .. (active + 1) * 128], tab, page, first, path, scanned, size);
+        details(repos[active], active, pins[active], filter, query, hide, borrow marks[active * 128 .. (active + 1) * 128], tab, page, first, path, find, scanned, size);
         ui::end();
         ui::end();
         ui::end();
@@ -288,8 +289,18 @@ fn main() -> void {
             if scanned == active && tab != review::FILES && repos[active].error == "" {
                 page = review::read(repos[active].name, tab, path, revision);
                 first = 0;
+                find = review::reset_field(find.field);
             }
             scanned = scanned + 1;
+        }
+        if event.kind == ui::SUBMIT && id == find.field {
+            find = review::search(borrow page.lines, find.field, event.text);
+            if array_len(find.rows) > 0 { first = find.rows[0] / 40 * 40; }
+        }
+        if event.kind == ui::ACTIVATE && (id == 43 || id == 44) && array_len(find.rows) > 0 {
+            if id == 43 { find = review::step(find, -1); }
+            else { find = review::step(find, 1); }
+            first = find.rows[find.current] / 40 * 40;
         }
         if id == review::MAP && array_len(page.lines) > 40 {
             if event.kind == ui::POINTER && event.x < review::MAP_WIDTH {
@@ -352,6 +363,7 @@ fn main() -> void {
             if fetch {
                 page = review::read(repos[active].name, tab, path, revision);
                 first = 0;
+                find = review::reset_field(find.field);
             }
             if id == 4 { hide = !hide; }
             if id == 5 { options = !options; }
@@ -363,6 +375,7 @@ fn main() -> void {
                 active = id - 100;
                 tab = review::FILES;
                 page = review::empty("");
+                find = review::clear(42);
                 revision = "";
                 path = "";
                 filter = 20;

@@ -92,6 +92,10 @@
     "gap": 2,
     "font": 16
   },
+  "hit": {
+    "panel": true,
+    "accent": true
+  },
   "hunk": {
     "accent": true
   },

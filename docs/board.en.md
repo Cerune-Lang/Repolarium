@@ -57,12 +57,15 @@ At startup, the board reads one repository at a time. Use 中断 to stop between
 | 再読込み | Refresh the current worktree and clear its review marks |
 | 表示設定 | Save compact rows and night colors with 表示設定を保存. Pins and marks last until the window closes |
 | 差分 | Inspect a tracked path. Switch between 作業中の差分 (worktree vs index) and ステージ差分 (index vs HEAD). 全ファイル clears the path |
+| 差分を検索 | Enter a phrase and press Enter. 前の一致 and 次の一致 move to the previous or next matching line. Submit an empty field to clear the results |
 | 履歴 | Browse up to 30 recent commits. Select a row to inspect its patch |
 | ブランチ | Local branch tips, dates and upstream status from the last fetch. The current branch has a star |
 
 Diffs longer than 40 lines have a map. Lines run from left to right, with additions above the axis, deletions below and a band along the bottom for the current page. Click a position to open its page or use the left and right arrows to step through pages.
 
 ![The working copy adds moon to the staged version of scene.ceru](images/working.png)
+
+[Search for 月🌙](images/search.png) to see two yellow marks above the map. Each matching line counts once, even when it contains the phrase twice. The search uses the first 512 lines already loaded for a worktree, staged or commit diff. It is case sensitive. Refreshing clears the field and marks.
 
 [Jump to line 41 with the map](images/map.png) · [Save the dark palette on Windows](images/night.png)
 

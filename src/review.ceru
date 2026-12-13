@@ -1,3 +1,5 @@
+import "std:bytes" as scan;
+import "std:option" as opt;
 import "std:process" as types;
 import "std:string" as text;
 import "std:gui" as ui;
@@ -18,6 +20,61 @@ pub type Page {
 
 pub fn empty(notice: string) -> Page {
     return Page { lines: array_repeat::<string>("", 0), notice: notice };
+}
+
+// Alternate field IDs on a fresh Git response so a previous draft cannot
+// appear to describe a new diff. The result contains only line positions.
+pub type Find {
+    field: i64,
+    rows: [i64],
+    current: i64,
+}
+
+pub fn clear(field: i64) -> Find {
+    return Find { field: field, rows: array_repeat::<i64>(0, 0), current: -1 };
+}
+
+pub fn reset_field(previous: i64) -> Find {
+    if previous == 41 { return clear(42); }
+    return clear(41);
+}
+
+pub fn search(borrow lines: [string], field: i64, query: string) -> Find {
+    if query == "" { return clear(field); }
+    needle: [u8] = text::to_bytes(query);
+    mut rows: [i64] = array_repeat::<i64>(0, 0);
+    array_reserve(rows, array_len(lines));
+    for (mut i: i64 = 0; i < array_len(lines); i = i + 1) {
+        if byte_len(lines[i]) < array_len(needle) { continue; }
+        data: [u8] = text::to_bytes(lines[i]);
+        match scan::find(borrow data, borrow needle) {
+            opt::Option::<i64>::Some { value: offset } => {
+                if !array_try_push(rows, i) { return clear(field); }
+            },
+            opt::Option::<i64>::None {} => {},
+        }
+    }
+    return Find { field: field, rows: rows, current: 0 };
+}
+
+pub fn step(find: Find, delta: i64) -> Find {
+    n: i64 = array_len(find.rows);
+    if n == 0 { return find; }
+    return Find { field: find.field, rows: find.rows, current: (find.current + n + delta) % n };
+}
+
+fn controls(find: Find) -> void {
+    ui::row("find");
+    ui::input(find.field, "差分を検索 · Enter");
+    n: i64 = array_len(find.rows);
+    if n > 0 {
+        ui::number(find.current + 1);
+        ui::label("/");
+        ui::number(n);
+        ui::button(43, "前の一致");
+        ui::button(44, "次の一致");
+    } else if find.current == 0 { ui::label("一致する行がありません。"); }
+    ui::end();
 }
 
 // Read the complete object ID only from a history row returned by Git.
@@ -128,7 +185,7 @@ fn history(id: i64, line: string) -> void {
 pub const MAP: i64 = 40;
 pub const MAP_WIDTH: i64 = 640;
 
-fn overview(borrow lines: [string], first: i64) -> void {
+fn overview(borrow lines: [string], first: i64, borrow hits: [i64]) -> void {
     n: i64 = array_len(lines);
     if n <= 40 { return; }
     ui::column("overview");
@@ -154,6 +211,9 @@ fn overview(borrow lines: [string], first: i64) -> void {
         if value[0] == 43u8 { draw::rect(x, 10, width, 20, draw::rgb(95, 225, 208)); }
         if value[0] == 45u8 { draw::rect(x, 34, width, 20, draw::rgb(255, 174, 146)); }
     }
+    for (mut j: i64 = 0; j < array_len(hits); j = j + 1) {
+        draw::rect(hits[j] * MAP_WIDTH / n, 2, 2, 6, draw::rgb(255, 223, 115));
+    }
     draw::end();
     ui::row("legend");
     ui::label("上 ＋ 追加　下 − 削除");
@@ -165,7 +225,7 @@ fn overview(borrow lines: [string], first: i64) -> void {
     ui::end();
 }
 
-pub fn show(tab: i64, page: Page, first: i64, path: string) -> void {
+pub fn show(tab: i64, page: Page, first: i64, path: string, find: Find) -> void {
     ui::column("card");
     ui::row("tools");
     if tab == LOG { row("heading", "最近のコミット"); }
@@ -178,7 +238,8 @@ pub fn show(tab: i64, page: Page, first: i64, path: string) -> void {
     ui::end();
     if page.notice != "" { row("message", page.notice); }
     if tab == WORK || tab == INDEX || tab == COMMIT {
-        overview(borrow page.lines, first);
+        if array_len(page.lines) > 0 { controls(find); }
+        overview(borrow page.lines, first, borrow find.rows);
     }
     ui::column("patch");
     n: i64 = array_len(page.lines);
@@ -186,6 +247,7 @@ pub fn show(tab: i64, page: Page, first: i64, path: string) -> void {
         line: string = page.lines[i];
         if tab == LOG { history(3000 + i, line); }
         else if tab == BRANCHES { row("ref", line); }
+        else if array_len(find.rows) > 0 && find.rows[find.current] == i { row("hit", line); }
         else if byte_len(line) == 0 { row("plain", " "); }
         else if line[0] == 43u8 { row("addition", line); }
         else if line[0] == 45u8 { row("deletion", line); }
