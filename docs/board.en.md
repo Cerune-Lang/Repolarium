@@ -44,7 +44,14 @@ cargo build --release --locked --manifest-path ../Cerune/tools/gui/native/Cargo.
 ../Cerune/tools/gui/native/target/release/cerune-gui.exe --style ui/board.json --settings ../repolarium-view.json -- run src/board.ceru --process-config ../git.json -- repo tools
 ```
 
-At startup, the board reads one repository at a time. Use 中断 to stop between reads or すべて再読込み to start a fresh scan. Each successful or failed refresh clears review marks for that repository. The display preferences file is a dedicated local JSON file. Omit `--settings` for a temporary session.
+The board requests Git status for one repository at a time. Select another repository while it runs. 中断 requests cancellation of the current Git process. すべて再読込み starts over from the first repository.
+
+```text
+start A → select B → A finishes → update row A, keep B selected
+start A → stop → restart → collect the old result → start a new request for A
+```
+
+The board polls the ticket on each timer event and discards late replies from a stopped scan. Refreshing one repository, opening a diff and browsing history still wait for Git. Each successful or failed refresh clears review marks for that repository. The display preferences file is a dedicated local JSON file. Omit `--settings` for a temporary session.
 
 ## Review changes
 

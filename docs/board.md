@@ -44,7 +44,14 @@ cargo build --release --locked --manifest-path ../Cerune/tools/gui/native/Cargo.
 ../Cerune/tools/gui/native/target/release/cerune-gui.exe --style ui/board.json --settings ../repolarium-view.json -- run src/board.ceru --process-config ../git.json -- repo tools
 ```
 
-起動時には登録先を1件ずつ読み取ります。「中断」で次の読取りを止め、「すべて再読込み」で最初から確認できます。再取得したリポジトリは失敗した場合も確認印を消します。表示設定には専用のローカル JSON ファイルを指定します。今回だけの設定で使うときは `--settings` を省略します。
+起動時には Git の状態を1件ずつ問い合わせます。読取り中も別のリポジトリを選べます。「中断」を押すと実行中の Git に取消を要求します。「すべて再読込み」で先頭から確認できます。
+
+```text
+A の読取り開始 → B を選択 → A 完了 → A の行を更新、選択は B のまま
+A の読取り開始 → 中断 → 再開 → 前の結果を回収 → 新しい A の読取り
+```
+
+画面はタイマーごとに受付番号で結果を調べます。中断後に届いた結果は表示対象から外します。個別の「再読込み」、差分や履歴を開く操作はその場で結果を待ちます。再取得したリポジトリは失敗した場合も確認印を消します。表示設定には専用のローカル JSON ファイルを指定します。今回だけの設定で使うときは `--settings` を省略します。
 
 ## 変更を確認する
 

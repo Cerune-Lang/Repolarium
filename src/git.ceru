@@ -25,11 +25,19 @@ pub type Snapshot {
 }
 
 pub fn fetch(name: string) -> types::Outcome {
-    return command(name, array_copy(["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=normal", "--ignore-submodules=all"]));
+    return process::run(status_request(name));
+}
+
+pub fn status_request(name: string) -> types::Request {
+    return request(name, array_copy(["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=normal", "--ignore-submodules=all"]));
 }
 
 pub fn command(name: string, arguments: [string]) -> types::Outcome {
-    return process::run(types::Request { target: name, arguments: arguments, stdin: array_repeat::<u8>(0u8, 0), stdout_limit: 65536, stderr_limit: 4096, timeout_ms: 10000, });
+    return process::run(request(name, arguments));
+}
+
+fn request(name: string, arguments: [string]) -> types::Request {
+    return types::Request { target: name, arguments: arguments, stdin: array_repeat::<u8>(0u8, 0), stdout_limit: 65536, stderr_limit: 4096, timeout_ms: 10000, };
 }
 
 fn empty_files() -> [Change] {
@@ -134,7 +142,10 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
 }
 
 pub fn inspect(name: string) -> Snapshot {
-    result: types::Outcome = fetch(name);
+    return snapshot(name, fetch(name));
+}
+
+pub fn snapshot(name: string, result: types::Outcome) -> Snapshot {
     match result.report.failure {
         types::Failure::None {} => {},
         types::Failure::Reason { code: code, phase: phase } => {

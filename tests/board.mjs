@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,6 +9,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const host = path.resolve(process.env.CERUNE_ROOT || '../Cerune', 'tools/gui/host.mjs');
 const { launch } = await import(pathToFileURL(host));
+const { frames } = await import(new URL('./protocol.mjs',pathToFileURL(host)));
 const names = ['Asteria', 'OrbitKit', 'Lumina', 'Atlas', 'Celesta'];
 const windows = process.platform === 'win32';
 
@@ -97,9 +98,54 @@ test('review independent local worktrees in an offline application page', {timeo
   const source = path.join(root,'src/board.ceru');
   let reference;
   for (const [route,...flags] of [['run'],['run-mir'],['run-mir','--ssa'],['run-vm']]) {
-    const output = execFileSync(process.env.CERUNE || 'cerune',
+    const child = spawn(process.env.CERUNE || 'cerune',
       [route,source,...flags,'--process-config',config,'--',names[0],names[4]],
-      {input:'S\n9\n0\n2\nF\n12\nF\n12\nA\n2002\nT\n41\nstars\nA\n44\nA\n43\nA\n32\nA\n33\nA\n3000\nA\n30\nA\n21\nT\n9000\nsrc/\nA\n101\nA\n24\nA\n11\nA\n11\nQ\n',timeout:60000,windowsHide:true});
+      {windowsHide:true,timeout:60000,stdio:['pipe','pipe','inherit']});
+    const done = new Promise((resolve,reject)=>{
+      child.once('error',reject);
+      child.once('close',resolve);
+    });
+    const stream = frames(child.stdout);
+    const stable = [];
+    async function step(input) {
+      if(input) child.stdin.write(input+'\n');
+      const next = await stream.next();
+      assert.ok(!next.done,'board stopped before the next frame');
+      return next.value;
+    }
+    const has = (frame,text)=>frame.some(c=>c[8]===text);
+    try {
+      await step();
+      stable.push(await step('S\n9\n0\n2'));
+      // Select the second repository before collecting the first ticket.
+      stable.push(await step('A\n101'));
+      const stopped = await step('A\n11');
+      assert.ok(has(stopped,'すべて再読込み'));
+      assert.ok(!has(stopped,'feature/sky-map'));
+      stable.push(await step('A\n11'));
+      const deadline=Date.now()+30000;
+      for (;;) {
+        assert.ok(Date.now()<deadline,'scan timed out');
+        const frame=await step('F\n12');
+        if(has(frame,'すべて再読込み')) {
+          assert.ok(has(frame,'server.py'), 'selection changed while waiting');
+          stable.push(frame);
+          break;
+        }
+        assert.ok(has(frame,'中断'));
+        await new Promise(resolve=>setTimeout(resolve,15));
+      }
+      for (const action of ['A\n100','A\n2002','T\n41\nstars','A\n44','A\n43','A\n32','A\n33','A\n3000','A\n30','A\n21','T\n9000\nsrc/','A\n101','A\n24','A\n11','A\n11']) {
+        stable.push(await step(action));
+      }
+      child.stdin.end('Q\n');
+      assert.ok((await stream.next()).done);
+      assert.equal(await done,0);
+    } finally {
+      if (child.exitCode===null && child.signalCode===null) child.kill();
+      await done;
+    }
+    const output=Buffer.from(JSON.stringify(stable));
     assert.ok(!output.includes(base));
     assert.ok(output.includes('server.py'));
     assert.ok(output.includes('+scene.draw(stars, moon);'));
@@ -163,7 +209,8 @@ test('review independent local worktrees in an offline application page', {timeo
   const click = n=>act(()=>id(n).click());
   await part('title').waitFor();
   await page.getByRole('button',{name:'すべて再読込み'}).waitFor();
-  assert.equal(app.snapshot().filter(e=>e.kind==='tick').length,6);
+  const initialTicks=app.snapshot().filter(e=>e.kind==='tick').length;
+  assert.ok(initialTicks>=6);
   assert.equal(await part('title').textContent(),'Asteria');
   assert.equal(await files.count(),5);
   assert.deepEqual(await part('metrics').locator('.number').allTextContents(),['5','2','2','2','0']);
@@ -285,7 +332,7 @@ test('review independent local worktrees in an offline application page', {timeo
   assert.deepEqual(snapshot(),before);
   await click(11);
   await page.getByRole('button',{name:'すべて再読込み'}).waitFor();
-  assert.equal(app.snapshot().filter(e=>e.kind==='tick').length,12);
+  assert.ok(app.snapshot().filter(e=>e.kind==='tick').length>=initialTicks+6);
   await id(8).click();
   await app.done;
   assert.deepEqual(errors,[]);
@@ -309,11 +356,11 @@ test('review independent local worktrees in an offline application page', {timeo
     const nativeSettings = path.join(preferences,'native.json');
     const images = path.join(preferences,'native');
     fs.writeFileSync(script,[
-      'tick','tick','expect Asteria','save 08-list',
+      'click 11','click 3','expect Asteria','save 08-list',
       'click 2002','expect src/scene.ceru','save 07-native',
       'click 32','click 34','click 33','click 3000','click 30',
       'click 9000','type src/','enter','expect src/scene.ceru',
-      'click 5','click 6','click 7','click 10','expect 行間と配色を保存しました。','save 09-night','click 101','click 2001','expect chapter [1].txt',
+      'click 5','click 6','click 7','click 10','expect 行間と配色を保存しました。','save 09-night','click 101','click 3','click 2001','expect chapter [1].txt',
       'click 40 628 25','expect +last entry 月🌙','key left','expect +literal 月🌙 月🌙',
       'click 41','type 月🌙','enter','expect 前の一致','click 44','expect +last entry 月🌙',
       'scroll 400','scroll -400','click 43','expect +literal 月🌙 月🌙','click 8'

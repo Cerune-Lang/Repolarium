@@ -8,7 +8,7 @@ Review changes, diffs, history and branches across local Git worktrees in one wi
 
 ![Asteria test workspace with five changed paths. The row for scene.ceru shows both staged and unstaged edits.](docs/images/workspace.png)
 
-The board and CLI share the same Git configuration. The board requires a development build of Cerune with `std:gui`. For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
+The board and CLI share the same Git configuration. The board uses Cerune v0.10.0 and `std:process::task` to let you switch repositories or stop a running scan. For v0.9.x use [the previous board](https://github.com/Cerune-Lang/Repolarium/tree/19c4891). For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
 
 [Read with libgit2](docs/libgit2.en.md) to compare a C function with Git CLI on the same work tree.
 
