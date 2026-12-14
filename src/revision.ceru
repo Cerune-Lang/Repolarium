@@ -1,0 +1,31 @@
+// Git prints the full object ID followed by LF. Validate the local record
+// before contacting the CI endpoint, including in SHA-256 repositories.
+pub fn valid(borrow line: [u8]) -> bool {
+    n: = array_len(line);
+    if n != 41 && n != 65 {
+        return false;
+    }
+    if line[n - 1] != 10u8 {
+        return false;
+    }
+    for (mut i: i64 = 0; i < n - 1; i = i + 1) {
+        b: = line[i];
+        if !(b >= 48u8 && b <= 57u8) && !(b >= 97u8 && b <= 102u8) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The endpoint publishes exactly one git rev-parse line. Visit the whole
+// reply so that the branch trace does not reveal a matching prefix length.
+pub fn matches(borrow head: [u8], borrow reply: [u8]) -> bool {
+    if array_len(head) != array_len(reply) {
+        return false;
+    }
+    mut difference: u8 = 0u8;
+    for (mut i: i64 = 0; i < array_len(head); i = i + 1) {
+        difference = difference | (head[i] ^ reply[i]);
+    }
+    return difference == 0u8;
+}

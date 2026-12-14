@@ -1,0 +1,42 @@
+import "std:net::https" as https;
+import "std:process" as process;
+import "git.ceru" as git;
+import "revision.ceru" as revision;
+
+fn main() -> void {
+    head: = git::command("repo", array_copy(["--no-optional-locks", "rev-parse", "--verify", "HEAD^{commit}"]));
+    match head.report.failure {
+        process::Failure::Reason { code: code, phase: phase } => {
+            print("Git unavailable");
+            print(head.report.failure);
+            return;
+        },
+        process::Failure::None {} => {},
+    }
+    ok: = match head.report.exit {
+        process::Exit::Code { value: code } => code == 0u32,
+        process::Exit::Absent {} => false,
+        process::Exit::Signal { value: signal } => false,
+    };
+    if !ok || !head.report.progress_known || head.report.stdout_read != u64(array_len(head.stdout)) || !revision::valid(borrow head.stdout) {
+        print("No valid HEAD");
+        return;
+    }
+
+    result: = https::get("passing", 65u64);
+    if !result.complete {
+        print("CI unavailable");
+        print(result.status);
+        return;
+    }
+    if result.code != 200u64 {
+        print("CI HTTP status");
+        print(result.code);
+        return;
+    }
+    if revision::matches(borrow head.stdout, borrow result.bytes) {
+        print("HEAD matches the passing commit");
+    } else {
+        print("HEAD unconfirmed");
+    }
+}
