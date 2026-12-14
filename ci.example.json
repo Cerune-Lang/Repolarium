@@ -1,0 +1,16 @@
+{
+  "schema": "cerune-tcp-config-v3",
+  "endpoints": [],
+  "listeners": [],
+  "https": [
+    {
+      "name": "passing",
+      "address": "192.0.2.9:443",
+      "server_name": "ci.example",
+      "path": "/repo/main/passing.txt",
+      "timeout_ms": 5000,
+      "send_bytes": 256,
+      "receive_bytes": 65
+    }
+  ]
+}

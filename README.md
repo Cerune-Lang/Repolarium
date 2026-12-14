@@ -4,7 +4,7 @@
 
 複数の Git リポジトリの変更、差分、履歴、ブランチを見渡せる Cerune 製のアプリです。プロジェクトの言語を問わず使えます。
 
-[画面を開く](docs/board.md) · [画面のソース](src/board.ceru) · [Git の読取り処理](src/git.ceru)
+[画面を開く](docs/board.md) · [画面のソース](src/board.ceru) · [Git の読取り処理](src/git.ceru) · [HEAD と CI の合格コミットを照合する](docs/ci.md)
 
 ![テスト用の Asteria を選択した画面。変更5件のうち scene.ceru にはステージ済みと作業中の編集が両方あります](docs/images/workspace.png)
 
@@ -42,7 +42,7 @@ cerune run src/main.ceru --process-config ../git.json -- repo
 
 [バイト列検索と測定結果](docs/bytes.md) · [テスト](tests/check.cjs) · [移行元の実行例](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/examples/repolarium)
 
-Node.js 20 以降、Git、Cerune を PATH に登録して `node tests/check.cjs` を実行します。コンパイラを指定する場合は `CERUNE` に実行ファイルのパスを、Linux では `CERUNE_TEST_PROCESS_SUPERVISOR` に監督プログラムのパスを設定します。
+Node.js 20 以降、Git、OpenSSL、[TLS 対応の Cerune](docs/ci.md) を PATH に登録して `node tests/check.cjs` を実行します。コンパイラを指定する場合は `CERUNE` に実行ファイルのパスを、Linux では `CERUNE_TEST_PROCESS_SUPERVISOR` に監督プログラムのパスを設定します。
 
 ### 今後の予定
 

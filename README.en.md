@@ -4,7 +4,7 @@
 
 Review changes, diffs, history and branches across local Git worktrees in one window. Repolarium is written in Cerune and works with projects in any language.
 
-[Open the board](docs/board.en.md) · [View code](src/board.ceru) · [Read Git status](src/git.ceru)
+[Open the board](docs/board.en.md) · [View code](src/board.ceru) · [Read Git status](src/git.ceru) · [Compare HEAD with the passing CI commit](docs/ci.en.md)
 
 ![Asteria test workspace with five changed paths. The row for scene.ceru shows both staged and unstaged edits.](docs/images/workspace.png)
 
@@ -42,7 +42,7 @@ The [regression test](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f
 
 [Byte search and measurements](docs/bytes.en.md) · [Tests](tests/check.cjs) · [Original Cerune example](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/examples/repolarium)
 
-Run `node tests/check.cjs` with Node.js 20+, Git and Cerune on PATH. Set `CERUNE` to select a compiler and `CERUNE_TEST_PROCESS_SUPERVISOR` on Linux to select the supervisor.
+Run `node tests/check.cjs` with Node.js 20+, Git, OpenSSL and [Cerune with TLS](docs/ci.en.md) on PATH. Set `CERUNE` to select a compiler and `CERUNE_TEST_PROCESS_SUPERVISOR` on Linux to select the supervisor.
 
 ### Plan
 
