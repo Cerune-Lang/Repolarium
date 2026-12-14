@@ -181,20 +181,33 @@ test('only a complete 200 with the matching commit can confirm HEAD', async t =>
     await check('HEAD matches the passing commit\n');
     body = 'private-test-body'.padEnd(head.length - 1, '0') + '\n';
     await check('HEAD unconfirmed\n', '--trace', log, '--trace-tcp');
+    // Compare first/last-digit mismatches with a same-length unrelated reply.
+    // Avoid printing trace contents if the comparison fails.
+    const reference = fs.readFileSync(log);
+    for (const i of [0, head.length - 2]) {
+      const changed = head[i] === '0' ? '1' : '0';
+      body = head.slice(0, i) + changed + head.slice(i + 1);
+      const mismatch = path.join(base, 'mismatch-' + i + '.jsonl');
+      await check('HEAD unconfirmed\n', '--trace', mismatch, '--trace-tcp');
+      assert.ok(reference.equals(fs.readFileSync(mismatch)), 'trace varies with the mismatching digit');
+    }
     status = 403;
     body = head;
     await check('CI HTTP status\n403\n');
     status = 200;
     body = 'x'.repeat(66);
     await check('CI unavailable\nByteLimit{}\n');
-    assert.equal(requests, 4);
+    assert.equal(requests, 6);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
   const trace = fs.readFileSync(log, 'utf8');
   assert.ok(!trace.includes('private-test') && !trace.includes(head.trim()) &&
     !trace.includes('CERTIFICATE') && !trace.includes('localhost'));
-  const events = trace.trim().split('\n').map(line => JSON.parse(line)).filter(e => e.event === 'tcp');
+  const rows = trace.trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(rows.at(-1).event, 'end');
+  assert.equal(rows.at(-1).status, 'complete');
+  const events = rows.filter(e => e.event === 'tcp');
   assert.equal(events.length, 1);
   assert.equal(events[0].http_code, 200);
   assert.equal(events[0].transferred, head.length);

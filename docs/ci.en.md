@@ -49,3 +49,5 @@ cerune project run ci --manifest CI.toml --allow-read . --permissions-sha256 <SH
 | `Git unavailable` / `No valid HEAD` | Git could not supply HEAD. The app sent zero HTTPS requests. |
 
 Add `--trace events.jsonl --trace-tcp` to inspect the call site, byte count and status. The program reports the comparison outcome. For equal lengths, every byte participates in the comparison, so the branch trace does not indicate where the first mismatch occurred. Protect traces because they reveal transfer sizes and execution order.
+
+The [regression test](../tests/check.cjs) changes the first digit, changes the last digit, then compares both cases with an unrelated reply of the same length. All three comparisons return the same verdict and produce byte-for-byte identical, complete traces. This test covers recorded events only.
