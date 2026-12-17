@@ -82,7 +82,10 @@ pub fn hash(line: string) -> string {
     for (mut i: i64 = 0; i < byte_len(line) && i <= 64; i = i + 1) {
         c: u8 = line[i];
         if (i == 40 || i == 64) && c == 32u8 {
-            return text::from_utf8(array_copy_range(text::to_bytes(line), 0, i));
+            return match text::slice(line, 0, i) {
+                opt::Option::<string>::Some { value: oid } => oid,
+                opt::Option::<string>::None {} => "",
+            };
         }
         if !((c >= 48u8 && c <= 57u8) || (c >= 97u8 && c <= 102u8)) { return ""; }
     }
@@ -150,7 +153,7 @@ fn parse(borrow data: [u8]) -> Page {
         while end < n && data[end] != 10u8 { end = end + 1; }
         mut stop: i64 = end;
         if stop > start && data[stop - 1] == 13u8 { stop = stop - 1; }
-        match text::try_from_utf8(array_copy_range(data, start, stop)) {
+        match text::try_from_utf8_slice(borrow data[start .. stop]) {
             text::FromUtf8::Ok { text: value } => {
                 if !array_try_push(lines, value) { return empty("表示できる行数を超えました。"); }
             },
@@ -172,11 +175,18 @@ fn row(part: string, value: string) -> void {
 fn history(id: i64, line: string) -> void {
     oid: string = hash(line);
     if oid == "" { row("plain", line); return; }
-    data: [u8] = text::to_bytes(line);
+    opt::Option::<string>::Some { value: short } = text::slice(oid, 0, 8) else {
+        row("plain", line);
+        return;
+    };
+    opt::Option::<string>::Some { value: subject } = text::slice(line, byte_len(oid) + 1, byte_len(line)) else {
+        row("plain", line);
+        return;
+    };
     ui::action(id, false);
     ui::row("commit");
-    row("hash", text::from_utf8(array_copy_range(data, 0, 8)));
-    row("subject", text::from_utf8(array_copy_range(data, byte_len(oid) + 1, array_len(data))));
+    row("hash", short);
+    row("subject", subject);
     ui::end();
     ui::end();
 }

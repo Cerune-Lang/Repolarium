@@ -22,6 +22,18 @@ test('project entry, revision comparison and borrowed byte searches', () => {
   }
 });
 
+test('read a Git record within the input allocation limit on every route', () => {
+  // The 53 input bytes occupy eight-byte slots in the array returned by to_bytes
+  // and its source. A second copy of the long branch during parsing exceeds this limit.
+  for (const [route, ...flags] of routes) {
+    const actual = run(cerune, [route, 'tests/status_bytes.ceru', ...flags, '--array-heap-limit', '848']);
+    assert.equal(actual, [
+      'incomplete git status', 'duplicate branch', 'feature/日本語のブランチ', '1',
+      'incomplete git status', 'invalid branch encoding', 'feature/日本語のブランチ', '',
+    ].join('\n'));
+  }
+});
+
 function repositories(t, names) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'repolarium-'));
   t.after(() => fs.rmSync(base, { recursive: true }));

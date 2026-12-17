@@ -16,6 +16,22 @@ cerune run tests/search.ceru --array-heap-limit 0
 cerune emit-ir tests/search.ceru
 ```
 
+## ブランチ名を読む
+
+[Git の読取り処理](../src/git.ceru)は `# branch.head ` の直後を `first`、区切りの NUL の位置を `end` として、`text::try_from_utf8_slice(borrow bytes[first .. end])` を呼びます。
+
+```text
+# branch.head feature/日本語のブランチ\0? a b\0
+              ↑ first                 ↑ end
+```
+
+[試験用の入力](../tests/status_bytes.ceru)は 53 バイトです。この入力を作るときは、元の配列と戻り値の配列に最大 53 × 8 × 2 = 848 バイトを使います。ブランチ名の変換まで同じ上限で実行でき、入力を書き換えた後も最初の名前を表示できます。名前が空か末尾の NUL を欠くと `incomplete git status`、名前に不正なバイトを入れると `invalid branch encoding` が返ります。2 件目のブランチ名は `duplicate branch` として報告します。
+
+```sh
+cerune run tests/status_bytes.ceru --array-heap-limit 848
+cerune emit-ir tests/status_bytes.ceru
+```
+
 ## Cerune v0.7.0 で確認したこと
 
 - **借用**。HIR では両引数に `borrow` と範囲の両端が現れます。固定長配列と長さ 0 の配列を使う上の例は動的配列の上限 0 バイトで動きます。[試験](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/tests/process_cli/repolarium.rs)では 1,024 要素の動的配列と、その末尾から借りた検索語も使います。上限 8,192 バイト（1 要素の計算幅 8 バイト）で成功し、8,191 では検索前の配列作成時に止まります。対象は Cerune が数える配列領域です。OS が確保した総メモリの測定には別の計測が必要です。

@@ -13,7 +13,7 @@ Cerune    ← change count (8 little-endian bytes) + UTF-8 branch name
 
 1. Build libgit2 and the adapter with the [CI commands](../.github/workflows/ci.yml). The tested version is libgit2 v1.9.1.
 2. Copy the [configuration](../libgit2.windows.example.json) outside this repository. Set `library` to the absolute adapter path and `context` to an absolute work tree path. On Linux select `status.so`.
-3. Use a [compatible compiler](https://github.com/Cerune-Lang/Cerune/tree/315fd65be165818b08f773be513f102e3acbb359).
+3. Use [the Cerune development revision pinned in CI](../.github/workflows/ci.yml). Repolarium reads the first eight bytes as a count and decodes the remaining bytes as the branch name.
 
 ```sh
 cerune run src/libgit2.ceru --ffi-config ../libgit2.json -- repo
