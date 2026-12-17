@@ -1,0 +1,20 @@
+import "../src/git.ceru" as git;
+import "std:string" as text;
+
+fn header_error(record: string) -> string {
+    bytes: = text::to_bytes(record);
+    return git::parse("test", borrow bytes, false).error;
+}
+
+print(header_error("# branch.head \0# branch.head main\0"));
+print(header_error("# branch.head main\0# branch.head other\0"));
+
+// The branch name is longer than all five record markers combined.
+mut data: [u8] = text::to_bytes("# branch.head feature/日本語のブランチ\0? a b\0");
+branch: = git::parse("test", borrow data, false);
+print(branch.branch);
+print(branch.changes);
+print(git::parse("test", borrow data[0 .. array_len(data) - 1], false).error);
+data[15] = 255u8;
+print(git::parse("test", borrow data, false).error);
+print(branch.branch);

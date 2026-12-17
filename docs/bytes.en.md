@@ -16,6 +16,22 @@ cerune run tests/search.ceru --array-heap-limit 0
 cerune emit-ir tests/search.ceru
 ```
 
+## Reading the branch name
+
+[The Git parser](../src/git.ceru) sets `first` to the byte after `# branch.head ` and `end` to the NUL delimiter. It calls `text::try_from_utf8_slice(borrow bytes[first .. end])`.
+
+```text
+# branch.head feature/日本語のブランチ\0? a b\0
+              ↑ first                 ↑ end
+```
+
+The [test record](../tests/status_bytes.ceru) contains 53 bytes. Constructing it takes up to 53 × 8 × 2 = 848 bytes of array storage for the source and return value together. The same limit covers decoding the branch. Changing the input leaves the first branch name intact. An empty name or missing final NUL yields `incomplete git status`. An invalid byte in the name yields `invalid branch encoding`. A second branch header yields `duplicate branch`.
+
+```sh
+cerune run tests/status_bytes.ceru --array-heap-limit 848
+cerune emit-ir tests/status_bytes.ceru
+```
+
 ## Findings on Cerune v0.7.0
 
 - **Borrowing**. HIR shows `borrow` and range endpoints for both arguments. The fixed arrays and empty array above work with a zero dynamic array limit. The [test](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/tests/process_cli/repolarium.rs) also searches a 1,024-element dynamic array with a needle borrowed from its tail. A limit of 8,192 bytes (eight per element in Cerune's accounting) succeeds. At 8,191, creating the input fails before the search. Total process memory would need a separate measurement.
