@@ -1,22 +1,24 @@
 import "../src/revision.ceru" as rev;
 
-mut sha1: [u8] = array_repeat::<u8>(97u8, 41);
-sha1[40] = 10u8;
-mut sha256: [u8] = array_repeat::<u8>(57u8, 65);
-sha256[64] = 10u8;
-print(rev::valid(borrow sha1));
-print(rev::valid(borrow sha256));
-print(rev::valid(borrow sha1[0 .. 0]));
-print(rev::valid(borrow sha256[0 .. 40]));
-print(rev::matches(borrow sha1, borrow sha256));
-print(rev::matches(borrow sha256, borrow sha256));
-mut different: [u8] = sha1;
-different[39] = 0u8;
-print(rev::valid(borrow different));
-print(rev::matches(borrow sha1, borrow different));
-different[39] = 97u8;
-different[0] = 98u8;
-print(rev::valid(borrow different));
-print(rev::matches(borrow sha1, borrow different));
-different[40] = 13u8;
-print(rev::valid(borrow different));
+fn main() -> void {
+    mut sha1: [u8] = array_repeat::<u8>(97u8, 41);
+    sha1[40] = 10u8;
+    mut sha256: [u8] = array_repeat::<u8>(57u8, 65);
+    sha256[64] = 10u8;
+    print(rev::valid(borrow sha1));
+    print(rev::valid(borrow sha256));
+    print(rev::valid(borrow sha1[0 .. 0]));
+    print(rev::valid(borrow sha256[0 .. 40]));
+    print(rev::matches(borrow sha1, borrow sha256));
+    print(rev::matches(borrow sha256, borrow sha256));
+    mut different: [u8] = sha1;
+    different[39] = 0u8;
+    print(rev::valid(borrow different));
+    print(rev::matches(borrow sha1, borrow different));
+    different[39] = 97u8;
+    different[0] = 98u8;
+    print(rev::valid(borrow different));
+    print(rev::matches(borrow sha1, borrow different));
+    different[40] = 13u8;
+    print(rev::valid(borrow different));
+}

@@ -27,6 +27,8 @@ cerune emit-ir tests/search.ceru
 
 [試験用の入力](../tests/status_bytes.ceru)は 53 バイトです。この入力を作るときは、元の配列と戻り値の配列に最大 53 × 8 × 2 = 848 バイトを使います。ブランチ名の変換まで同じ上限で実行でき、入力を書き換えた後も最初の名前を表示できます。名前が空か末尾の NUL を欠くと `incomplete git status`、名前に不正なバイトを入れると `invalid branch encoding` が返ります。2 件目のブランチ名は `duplicate branch` として報告します。
 
+[プロジェクトのテスト](../Cerune.test.toml)で `array_heap_limit` を `borrowed-search` は 0、`branch` は 848 に設定しています。847 バイトの `short-branch` では `incomplete git status` と `duplicate branch` の2行を表示し、`std:string` の `to_bytes` が配列を返すときに `allocation-limit-exceeded` で停止します。CI が使う版では `return out` の `out` が48行12列にあります。Cerune の更新時にはこの式と先行する2行を確認します。
+
 ```sh
 cerune run tests/status_bytes.ceru --array-heap-limit 848
 cerune emit-ir tests/status_bytes.ceru

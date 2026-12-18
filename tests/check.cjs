@@ -12,26 +12,12 @@ const run = (exe, args, cwd = root, env = process.env) =>
   execFileSync(exe, args, { cwd, env, encoding: 'utf8', timeout: 30000 });
 const routes = [['run'], ['run-mir'], ['run-mir', '--ssa'], ['run-vm']];
 
-test('project entry, revision comparison and borrowed byte searches', () => {
+test('validate registered applications and run the offline Git fixtures', () => {
   run(cerune, ['project', 'check', '--manifest', 'Cerune.toml', '--allow-read', '.']);
-  for (const [route, ...flags] of routes) {
-    const revisions = run(cerune, [route, 'tests/revision.ceru', ...flags]);
-    assert.equal(revisions, 'true\ntrue\nfalse\nfalse\nfalse\ntrue\nfalse\nfalse\ntrue\nfalse\nfalse\n');
-    const output = run(cerune, [route, 'tests/search.ceru', ...flags, '--array-heap-limit', '0']);
-    assert.equal(output, '0\n-1\n0\n1\n0\n2\n3\n-1\n-1\n-1\n5\ntrue\nfalse\ntrue\ntrue\ntrue\nfalse\nfalse\nfalse\n');
-  }
-});
-
-test('read a Git record within the input allocation limit on every route', () => {
-  // The 53 input bytes occupy eight-byte slots in the array returned by to_bytes
-  // and its source. A second copy of the long branch during parsing exceeds this limit.
-  for (const [route, ...flags] of routes) {
-    const actual = run(cerune, [route, 'tests/status_bytes.ceru', ...flags, '--array-heap-limit', '848']);
-    assert.equal(actual, [
-      'incomplete git status', 'duplicate branch', 'feature/日本語のブランチ', '1',
-      'incomplete git status', 'invalid branch encoding', 'feature/日本語のブランチ', '',
-    ].join('\n'));
-  }
+  // Cerune allows 120 s for the suite. Let it report a timed-out case and route first.
+  execFileSync(cerune, [
+    'project', 'test', '--manifest', 'Cerune.toml', '--tests', 'Cerune.test.toml', '--allow-read', '.',
+  ], { cwd: root, stdio: 'inherit', timeout: 130000 });
 });
 
 function repositories(t, names) {
