@@ -27,6 +27,8 @@ cerune emit-ir tests/search.ceru
 
 The [test record](../tests/status_bytes.ceru) contains 53 bytes. Constructing it takes up to 53 × 8 × 2 = 848 bytes of array storage for the source and return value together. The same limit covers decoding the branch. Changing the input leaves the first branch name intact. An empty name or missing final NUL yields `incomplete git status`. An invalid byte in the name yields `invalid branch encoding`. A second branch header yields `duplicate branch`.
 
+[The project tests](../Cerune.test.toml) set `array_heap_limit` to 0 for `borrowed-search` and 848 for `branch`. At 847 bytes, `short-branch` prints `incomplete git status` and `duplicate branch` before `to_bytes` in `std:string` tries to return the array. The expected stop is `allocation-limit-exceeded` at `return out` (line 48, column 12 in the pinned compiler). When updating Cerune, check that expression and both output lines.
+
 ```sh
 cerune run tests/status_bytes.ceru --array-heap-limit 848
 cerune emit-ir tests/status_bytes.ceru

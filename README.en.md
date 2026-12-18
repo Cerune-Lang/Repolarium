@@ -44,7 +44,13 @@ The [regression test](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f
 
 [Byte search and measurements](docs/bytes.en.md) · [Tests](tests/check.cjs) · [Original Cerune example](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/examples/repolarium)
 
-Run `node tests/check.cjs` with Node.js 20+, Git, OpenSSL and [Cerune with TLS](docs/ci.en.md) on PATH. Set `CERUNE` to select a compiler and `CERUNE_TEST_PROCESS_SUPERVISOR` on Linux to select the supervisor.
+Run the [four offline cases](Cerune.test.toml) from the repository root with the [Cerune revision used in CI](.github/workflows/ci.yml). They check commit IDs, byte searches and branch records on HIR, MIR, SSA and the VM using data written in Cerune.
+
+```sh
+cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read .
+```
+
+To include temporary Git repositories and a local HTTPS server, run `node tests/check.cjs` with Node.js 20+, Git, OpenSSL and [Cerune with TLS](docs/ci.en.md) on PATH. Set `CERUNE` to select a compiler and `CERUNE_TEST_PROCESS_SUPERVISOR` on Linux to select the supervisor.
 
 ### Plan
 

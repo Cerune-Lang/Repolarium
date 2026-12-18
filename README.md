@@ -44,7 +44,13 @@ cerune run src/main.ceru --process-config ../git.json -- repo
 
 [バイト列検索と測定結果](docs/bytes.md) · [テスト](tests/check.cjs) · [移行元の実行例](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/examples/repolarium)
 
-Node.js 20 以降、Git、OpenSSL、[TLS 対応の Cerune](docs/ci.md) を PATH に登録して `node tests/check.cjs` を実行します。コンパイラを指定する場合は `CERUNE` に実行ファイルのパスを、Linux では `CERUNE_TEST_PROCESS_SUPERVISOR` に監督プログラムのパスを設定します。
+[CI で使う Cerune](.github/workflows/ci.yml) を用意し、リポジトリのルートで[4件のテスト](Cerune.test.toml)を実行します。Cerune で書いた入力を使い、コミット ID、バイト列検索、ブランチ名を HIR・MIR・SSA・VM で確認できます。
+
+```sh
+cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read .
+```
+
+一時リポジトリとローカル HTTPS サーバーを使う試験も実行するときは、Node.js 20 以降、Git、OpenSSL、[TLS 対応の Cerune](docs/ci.md) を PATH に登録して `node tests/check.cjs` を実行します。コンパイラを指定する場合は `CERUNE` に実行ファイルのパスを、Linux では `CERUNE_TEST_PROCESS_SUPERVISOR` に監督プログラムのパスを設定します。
 
 ### 今後の予定
 

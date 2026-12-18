@@ -4,7 +4,7 @@ schema = 1
 name = "repolarium"
 
 [sources]
-roots = ["src"]
+roots = ["src", "tests"]
 
 [targets.status]
 kind = "application"
@@ -13,3 +13,15 @@ entry = "src/main.ceru"
 [targets.board]
 kind = "application"
 entry = "src/board.ceru"
+
+[targets.revision]
+kind = "test"
+entry = "tests/revision.ceru"
+
+[targets.search]
+kind = "test"
+entry = "tests/search.ceru"
+
+[targets.status-bytes]
+kind = "test"
+entry = "tests/status_bytes.ceru"
