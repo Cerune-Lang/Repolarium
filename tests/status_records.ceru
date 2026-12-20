@@ -1,0 +1,22 @@
+import "../src/git.ceru" as git;
+import "std:string" as text;
+
+// These records follow a complete change. A failed scan must discard it.
+fn compare(record: string) -> void {
+    bytes: = text::to_bytes(concat("# branch.head main\0? ok\0", record));
+    summary: = git::parse("test", borrow bytes, false);
+    board: = git::parse("test", borrow bytes, true);
+    print(summary.error);
+    print(summary.error == board.error && summary.changes == 0 && board.changes == 0 && array_len(board.files) == 0);
+}
+
+fn main() -> void {
+    compare("? \0");
+    compare("1 M\0");
+    compare("1 .M N... 100644\0");
+    compare("u UU N... 100644 100644\0");
+    bytes: = text::to_bytes("# branch.head main\0?  file name\0");
+    print(git::parse("test", borrow bytes, false).changes);
+    board: = git::parse("test", borrow bytes, true);
+    print(board.files[0].path == " file name");
+}

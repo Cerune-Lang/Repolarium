@@ -97,34 +97,36 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
                 },
             }
         } else if scan::starts_with(borrow bytes[start .. end], borrow ordinary) || scan::starts_with(borrow bytes[start .. end], borrow unmerged) || scan::starts_with(borrow bytes[start .. end], borrow untracked) {
+            fresh: bool = bytes[start] == 63u8;
+            conflict: bool = bytes[start] == 117u8;
+            mut first: i64 = start + 2;
+            if !fresh {
+                if end - start < 5 { return failed(name, "incomplete record"); }
+                mut spaces: i64 = 8;
+                if conflict { spaces = 10; }
+                first = start;
+                while first < end && spaces > 0 {
+                    if bytes[first] == 32u8 { spaces = spaces - 1; }
+                    first = first + 1;
+                }
+            }
+            if first >= end { return failed(name, "incomplete path"); }
             changes = changes + 1;
             if details {
-                fresh: bool = bytes[start] == 63u8;
-                conflict: bool = bytes[start] == 117u8;
-                mut first: i64 = start + 2;
                 mut x: string = ".";
                 mut y: string = ".";
                 if fresh {
                     others = others + 1;
                 } else {
-                    if end - start < 5 { return failed(name, "incomplete record"); }
                     x = decode(borrow bytes[start + 2 .. start + 3]);
                     y = decode(borrow bytes[start + 3 .. start + 4]);
-                    mut spaces: i64 = 8;
                     if conflict {
                         conflicts = conflicts + 1;
-                        spaces = 10;
                     } else {
                         if x != "." { staged = staged + 1; }
                         if y != "." { work = work + 1; }
                     }
-                    first = start;
-                    while first < end && spaces > 0 {
-                        if bytes[first] == 32u8 { spaces = spaces - 1; }
-                        first = first + 1;
-                    }
                 }
-                if first >= end { return failed(name, "incomplete path"); }
                 if array_len(files) < 128 {
                     path: string = decode(borrow bytes[first .. end]);
                     added: bool = array_try_push(files, Change { path: path, staged: x, work: y, conflict: conflict, untracked: fresh });

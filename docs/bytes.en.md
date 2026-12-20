@@ -34,6 +34,12 @@ cerune run tests/status_bytes.ceru --array-heap-limit 848
 cerune emit-ir tests/status_bytes.ceru
 ```
 
+## Read the same Git records for counts and file lists
+
+Paths start immediately after `? `, the eighth space for ordinary changes (`1`), or the tenth space for conflicts (`u`). Keep any leading space in the path. Both views check for a path before the terminating NUL, then count the change.
+
+[The test](../tests/status_records.ceru) follows a valid change with a partial record. If the status or path is missing, both views return the same error and discard the partial count and file list.
+
 ## Findings on Cerune v0.7.0
 
 - **Borrowing**. HIR shows `borrow` and range endpoints for both arguments. The fixed arrays and empty array above work with a zero dynamic array limit. The [test](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/tests/process_cli/repolarium.rs) also searches a 1,024-element dynamic array with a needle borrowed from its tail. A limit of 8,192 bytes (eight per element in Cerune's accounting) succeeds. At 8,191, creating the input fails before the search. Total process memory would need a separate measurement.
