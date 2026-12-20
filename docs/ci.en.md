@@ -26,7 +26,7 @@ The body contains 40 or 64 lowercase hexadecimal digits followed by one LF. Serv
 
 Set `repo` in the [Git configuration](../README.en.md) to the local checkout. Copy the [HTTPS example](../ci.example.json) outside the project. Replace the documentation address, certificate name and path with those of your server. Keep both files with the operator.
 
-Build [Cerune with HTTPS](../.github/workflows/ci.yml) using `cargo build --locked --features tls --bin cerune`. On Linux, build the process supervisor as well.
+Build [Cerune v0.12.0 with HTTPS](../.github/workflows/ci.yml) using `cargo build --locked --features tls --bin cerune`. On Linux, use `process-runtime/bin/cerune-process-supervisor` from the kit for Git.
 
 ~~~sh
 cerune project plan ci --manifest CI.toml

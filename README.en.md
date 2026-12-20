@@ -8,7 +8,7 @@ Review changes, diffs, history and branches across local Git worktrees in one wi
 
 ![Asteria test workspace with five changed paths. The row for scene.ceru shows both staged and unstaged edits.](docs/images/workspace.png)
 
-Use [the Cerune development revision pinned in CI](.github/workflows/ci.yml). Repolarium uses `std:string::try_from_utf8_slice` to [decode selected Git fields](docs/bytes.en.md). The board and CLI share the same Git configuration. You can switch repositories or stop a running scan on the board.
+Use the [Cerune v0.12.0 kit](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0). For [CI queries over HTTPS](docs/ci.en.md), build the same version with `tls`. Repolarium uses `std:string::try_from_utf8_slice` to [decode selected Git fields](docs/bytes.en.md). The board and CLI share the same Git configuration. You can switch repositories or stop a running scan on the board.
 
 For v0.9.x use [the previous board](https://github.com/Cerune-Lang/Repolarium/tree/19c4891). For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
 
@@ -44,7 +44,7 @@ The [regression test](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f
 
 [Byte search and measurements](docs/bytes.en.md) · [Tests](tests/check.cjs) · [Original Cerune example](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/examples/repolarium)
 
-Run the [four offline cases](Cerune.test.toml) from the repository root with the [Cerune revision used in CI](.github/workflows/ci.yml). They check commit IDs, byte searches and branch records on HIR, MIR, SSA and the VM using data written in Cerune.
+Run the [offline cases](Cerune.test.toml) from the repository root with the [Cerune revision used in CI](.github/workflows/ci.yml). They check commit IDs, byte searches, branch records and missing paths on HIR, MIR, SSA and the VM using data written in Cerune.
 
 ```sh
 cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read .

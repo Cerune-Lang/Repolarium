@@ -12,7 +12,7 @@
 
 ## Git CLI で試す
 
-[CI が使う Cerune 開発版](.github/workflows/ci.yml)でビルドします。[Git の出力から必要な部分だけを読む](docs/bytes.md)ために `std:string::try_from_utf8_slice` を使います。画面と CLI は同じ登録先を使い、画面では読取り中の切替えや中断ができます。
+[Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) のキットを使います。[HTTPS を使う CI 照会](docs/ci.md)では、同じ版を `tls` 付きでビルドします。[Git の出力から必要な部分だけを読む](docs/bytes.md)ために `std:string::try_from_utf8_slice` を使います。画面と CLI は同じ登録先を使い、画面では読取り中の切替えや中断ができます。
 
 [v0.9.x 向けの版](https://github.com/Cerune-Lang/Repolarium/tree/19c4891)もあります。Cerune v0.7.0 向けには[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)があります。
 
@@ -44,7 +44,7 @@ cerune run src/main.ceru --process-config ../git.json -- repo
 
 [バイト列検索と測定結果](docs/bytes.md) · [テスト](tests/check.cjs) · [移行元の実行例](https://github.com/Cerune-Lang/Cerune/blob/74b1d3e70770b4f233da3e2fc10461e791331da1/examples/repolarium)
 
-[CI で使う Cerune](.github/workflows/ci.yml) を用意し、リポジトリのルートで[4件のテスト](Cerune.test.toml)を実行します。Cerune で書いた入力を使い、コミット ID、バイト列検索、ブランチ名を HIR・MIR・SSA・VM で確認できます。
+[CI で使う Cerune](.github/workflows/ci.yml) を用意し、リポジトリのルートで[プロジェクトのテスト](Cerune.test.toml)を実行します。Cerune で書いた入力を使い、コミット ID、バイト列検索、ブランチ名、パスが欠けたレコードを HIR・MIR・SSA・VM で確認できます。
 
 ```sh
 cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read .

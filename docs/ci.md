@@ -26,7 +26,7 @@ git rev-parse --verify 'HEAD^{commit}' > passing.txt
 
 [Git の設定](../README.md#git-cli-で試す)の `repo` に、比較したいローカルリポジトリを指定します。[HTTPS の設定例](../ci.example.json)をプロジェクトの外にコピーします。例の IP とホスト名は説明用です。実際の IP、証明書の名前、ファイルのパスを指定してください。接続設定は実行者が保管します。
 
-[HTTPS 対応の Cerune](../.github/workflows/ci.yml) を `cargo build --locked --features tls --bin cerune` でビルドして使います。Linux では Git 用の監督プログラムも必要です。
+[CI と同じ Cerune v0.12.0 のソース](../.github/workflows/ci.yml) を `cargo build --locked --features tls --bin cerune` でビルドして使います。Linux ではキットの `process-runtime/bin/cerune-process-supervisor` を Git 用に指定します。
 
 ~~~sh
 cerune project plan ci --manifest CI.toml
