@@ -32,3 +32,10 @@ routes = ["hir", "mir", "ssa", "vm"]
 termination = "runtime-stop"
 stdout = "incomplete git status\nduplicate branch\n"
 stop = { family = "runtime-v1", code = "allocation-limit-exceeded", source = "std:string", line = 48, column = 12 }
+
+[tests.records]
+target = "status-records"
+routes = ["hir", "mir", "ssa", "vm"]
+[tests.records.expect]
+termination = "normal"
+stdout = "incomplete path\ntrue\nincomplete record\ntrue\nincomplete path\ntrue\nincomplete path\ntrue\n1\ntrue\n"

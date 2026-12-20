@@ -25,3 +25,7 @@ entry = "tests/search.ceru"
 [targets.status-bytes]
 kind = "test"
 entry = "tests/status_bytes.ceru"
+
+[targets.status-records]
+kind = "test"
+entry = "tests/status_records.ceru"
