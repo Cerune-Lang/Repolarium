@@ -13,7 +13,7 @@
 
 1. [CI のビルド手順](../.github/workflows/ci.yml)で libgit2 とアダプタを作ります。検証版は libgit2 v1.9.1 です。
 2. [設定例](../libgit2.windows.example.json)をリポジトリの外へコピーします。`library` にアダプタの絶対パス、`context` に作業ディレクトリの絶対パスを指定します。Linux では `status.so` を使います。
-3. [CI が使う Cerune 開発版](../.github/workflows/ci.yml)で実行します。先頭 8 バイトは件数として読み、残りをブランチ名に変換します。
+3. [Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0)で実行します。先頭 8 バイトは件数として読み、残りをブランチ名に変換します。
 
 ```sh
 cerune run src/libgit2.ceru --ffi-config ../libgit2.json -- repo
