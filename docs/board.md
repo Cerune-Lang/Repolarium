@@ -4,7 +4,7 @@
 
 ## 最初の起動
 
-Git と Rust を用意します。ブラウザ版と自動テストでは Node.js 22 以降と Chrome を使います。[CI が使う版](../.github/workflows/ci.yml)の [Cerune](https://github.com/Cerune-Lang/Cerune) を Repolarium の隣に置きます。配置を変える場合は以下のパスを読み替え、テスト用に `CERUNE_ROOT` を Cerune のルートに設定します。
+Git と Rust を用意します。ブラウザ版と通常の画面テストでは Node.js 22 以降と Chrome を使います。[CI が使う版](../.github/workflows/ci.yml)の [Cerune](https://github.com/Cerune-Lang/Cerune) を Repolarium の隣に置きます。配置を変える場合は以下のパスを読み替え、テスト用に `CERUNE_ROOT` を Cerune のルートに設定します。
 
 Repolarium のルートでコンパイラと表示用ホストを準備します。
 
@@ -93,3 +93,11 @@ Tab で移動し、Enter で選択できます。確認印は Repolarium のメ�
 `node --test tests/board.mjs` を実行します。環境変数 `BOARD_PREVIEW` を `1` にすると、テスト用の画面と操作記録を `target/gallery/index.html` から確認できます。
 
 Windows では環境変数 `CERUNE_GUI` に `cerune-gui.exe` の絶対パスを指定すると、ウィンドウを開かずに一覧・差分・履歴・ブランチ・検索を操作します。プレビューを有効にすると、描画用メモリから `07-native.png`、`08-list.png`、`09-night.png` を保存します。
+
+### 保存した IR と VM で同じ操作を試す
+
+ソースからの実行には公開版 v0.12.0 が使えます。保存したアプリで `std:process::task` を使うには、[Cerune #651](https://github.com/Cerune-Lang/Cerune/pull/651) を含む開発版を `CERUNE` に指定します。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
+
+環境変数 `BOARD_SAVED` を `1` にして、Node.js 22 以降で `node --test tests/board.mjs` を実行します。画面の確認には描画命令を直接使います。
+
+テストは [board](../Cerune.toml) の IR と VM を一時フォルダーに保存し、そこで `run-image` を実行します。Git の呼び出し先はテスト用の Asteria と Celesta だけです。Asteria の読取り中に Celesta を選び、「中断」→「すべて再読込み」の後に Celesta の `server.py` が表示されることを確認します。待ち時間によってタイマーの作動回数が変わるため、操作直後と読取り完了時の描画命令をソースから実行した4通りと照合します。

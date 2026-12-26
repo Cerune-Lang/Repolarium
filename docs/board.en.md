@@ -4,7 +4,7 @@
 
 ## First launch
 
-Install Git and Rust. For the browser and automated tests, also install Node.js 22+ and Chrome. Check out [Cerune](https://github.com/Cerune-Lang/Cerune) at the [revision used by CI](../.github/workflows/ci.yml) next to Repolarium. For another location, adjust the paths and set `CERUNE_ROOT` to the Cerune checkout for tests.
+Install Git and Rust. For the browser and the default board test, also install Node.js 22+ and Chrome. Check out [Cerune](https://github.com/Cerune-Lang/Cerune) at the [revision used by CI](../.github/workflows/ci.yml) next to Repolarium. For another location, adjust the paths and set `CERUNE_ROOT` to the Cerune checkout for tests.
 
 Prepare the compiler and display host from the Repolarium root.
 
@@ -93,3 +93,11 @@ Add `--observe` before the first `--` to log frame numbers, event kinds and targ
 Run `node --test tests/board.mjs`. Set `BOARD_PREVIEW` to `1` to view the resulting test images and event log from `target/gallery/index.html`.
 
 On Windows, set `CERUNE_GUI` to the absolute path of `cerune-gui.exe` to test the list, diff, history, branches and search in memory. Previews save `07-native.png`, `08-list.png` and `09-night.png` directly from the application buffer.
+
+### Replay the same actions from saved IR and VM images
+
+You can run the source with v0.12.0. To run `std:process::task` from a saved image, set `CERUNE` to a development build that includes [Cerune #651](https://github.com/Cerune-Lang/Cerune/pull/651). On Linux, set `CERUNE_TEST_PROCESS_SUPERVISOR` as shown above.
+
+Set `BOARD_SAVED` to `1` and run `node --test tests/board.mjs` with Node.js 22+. This test reads drawing commands directly and needs only the protocol module from the GUI host.
+
+The test builds [board](../Cerune.toml) as IR and VM images and runs both with `run-image` in a temporary directory. Git access is limited to the Asteria and Celesta test repositories. The test selects Celesta while Asteria is loading, stops the scan, restarts it and checks that Celesta’s `server.py` appears. Timer counts vary, so it compares drawing commands after each action and at scan completion with those from the four source routes.

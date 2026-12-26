@@ -1,4 +1,5 @@
 import { spawn, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,15 +9,16 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const host = path.resolve(process.env.CERUNE_ROOT || '../Cerune', 'tools/gui/host.mjs');
-const { launch } = await import(pathToFileURL(host));
+const saved = process.env.BOARD_SAVED === '1';
 const { frames } = await import(new URL('./protocol.mjs',pathToFileURL(host)));
 const names = ['Asteria', 'OrbitKit', 'Lumina', 'Atlas', 'Celesta'];
 const windows = process.platform === 'win32';
 
-function setup(base) {
-  const gitPath = windows ? execFileSync('where.exe', ['git.exe'], {windowsHide:true,encoding:'utf8'}).split(/\r?\n/)[0]
+function setup(base, targets) {
+  const gitPath = windows ? execFileSync('where.exe', ['$PATH:git.exe'], {windowsHide:true,encoding:'utf8'}).split(/\r?\n/)[0]
     : process.env.PATH.split(':').map(p => path.resolve(p, 'git')).find(p => fs.existsSync(p));
-  const env = { GIT_CONFIG_NOSYSTEM:'1', GIT_CONFIG_GLOBAL:path.join(base,'empty'), GIT_CEILING_DIRECTORIES:base };
+  const env = { HOME:base, XDG_CONFIG_HOME:base,
+    GIT_CONFIG_NOSYSTEM:'1', GIT_CONFIG_GLOBAL:path.join(base,'empty'), GIT_CEILING_DIRECTORIES:base };
   if (windows) env.SystemRoot = process.env.SystemRoot;
   const config = JSON.parse(fs.readFileSync(path.join(root,'git.windows.example.json')));
   if (!windows) {
@@ -24,7 +26,8 @@ function setup(base) {
     config.linux_supervisor = process.env.CERUNE_TEST_PROCESS_SUPERVISOR;
     assert.ok(config.linux_supervisor);
   }
-  config.targets = names.map((name,i) => {
+  config.targets = targets.map(name => {
+    const i = names.indexOf(name);
     const directory = path.join(base,name);
     fs.mkdirSync(directory);
     function git(...args) {
@@ -85,10 +88,33 @@ function setup(base) {
   return file;
 }
 
-test('review independent local worktrees in an offline application page', {timeout:240000}, async t => {
+function imageRoutes(cerune, directory, targets) {
+  // Build both images here and replay them with an isolated manifest and policy.
+  fs.writeFileSync(path.join(directory,'Cerune.toml'), [
+    'schema = 1', '[project]', 'name = "repolarium"', 'run-permissions = true',
+    '[sources]', 'roots = ["src"]', '[targets.board]', 'kind = "application"',
+    'entry = "src/board.ceru"', ''
+  ].join('\n'));
+  const policy = 'schema = 1\n[run.board]\nprocess-targets = '+JSON.stringify(targets)+'\n';
+  fs.writeFileSync(path.join(directory,'Cerune.permissions.toml'),policy);
+  const digest = createHash('sha256').update(policy).digest('hex');
+  return ['ir','vm'].map(kind => {
+    const image = 'board.'+kind+'.json';
+    execFileSync(cerune,['project','build',kind,'board','--manifest','Cerune.toml',
+      '--allow-read','.','--include-sources','-o',path.join(directory,image)],
+      {cwd:root,windowsHide:true,timeout:60000});
+    return ['saved '+kind,'run-image',kind,image,'--allow-stdin','--manifest','Cerune.toml',
+      '--target','board','--permissions-sha256',digest];
+  });
+}
+
+const title = saved ? 'compare the board on four source routes and saved IR and VM'
+  : 'review independent local worktrees in an offline application page';
+test(title, {timeout:240000}, async t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(),'board-test-'));
   t.after(() => fs.rmSync(base,{recursive:true,force:true}));
-  const config = setup(base);
+  const targets = [names[0],names[4]];
+  const config = setup(base,saved ? targets : names);
   const snapshot = () => fs.readdirSync(base,{recursive:true}).sort()
     .filter(f => fs.statSync(path.join(base,f)).isFile()).map(f=>[f,fs.readFileSync(path.join(base,f))]);
   const before = snapshot();
@@ -96,11 +122,17 @@ test('review independent local worktrees in an offline application page', {timeo
   t.after(()=>fs.rmSync(preferences,{recursive:true,force:true}));
   const settings = path.join(preferences,'display.json');
   const source = path.join(root,'src/board.ceru');
+  const compiler = process.env.CERUNE || 'cerune';
+  const cerune = /[\\/]/.test(compiler) ? path.resolve(compiler) : compiler;
+  const routes = [
+    ['HIR','run',source],['MIR','run-mir',source],
+    ['SSA','run-mir',source,'--ssa'],['VM','run-vm',source]
+  ];
+  if (saved) routes.push(...imageRoutes(cerune,preferences,targets));
   let reference;
-  for (const [route,...flags] of [['run'],['run-mir'],['run-mir','--ssa'],['run-vm']]) {
-    const child = spawn(process.env.CERUNE || 'cerune',
-      [route,source,...flags,'--process-config',config,'--',names[0],names[4]],
-      {windowsHide:true,timeout:60000,stdio:['pipe','pipe','inherit']});
+  for (const [route,...args] of routes) {
+    const child = spawn(cerune,[...args,'--process-config',config,'--',...targets],
+      {cwd:saved ? preferences : undefined,windowsHide:true,timeout:60000,stdio:['pipe','pipe','inherit']});
     const done = new Promise((resolve,reject)=>{
       child.once('error',reject);
       child.once('close',resolve);
@@ -110,24 +142,31 @@ test('review independent local worktrees in an offline application page', {timeo
     async function step(input) {
       if(input) child.stdin.write(input+'\n');
       const next = await stream.next();
-      assert.ok(!next.done,'board stopped before the next frame');
+      assert.ok(!next.done,route+' stopped before the next frame');
       return next.value;
     }
     const has = (frame,text)=>frame.some(c=>c[8]===text);
     try {
-      await step();
+      stable.push(await step());
       stable.push(await step('S\n9\n0\n2'));
       // Select the second repository before collecting the first ticket.
-      stable.push(await step('A\n101'));
+      const selected = await step('A\n101');
+      assert.ok(selected.some((c,i)=>c[8]==='title' && selected[i+1][8]===targets[1]));
+      assert.ok(has(selected,'中断'));
+      stable.push(selected);
       const stopped = await step('A\n11');
+      stable.push(stopped);
       assert.ok(has(stopped,'すべて再読込み'));
       assert.ok(!has(stopped,'feature/sky-map'));
-      stable.push(await step('A\n11'));
+      const restarted = await step('A\n11');
+      assert.ok(has(restarted,'中断'));
+      stable.push(restarted);
       const deadline=Date.now()+30000;
       for (;;) {
         assert.ok(Date.now()<deadline,'scan timed out');
         const frame=await step('F\n12');
         if(has(frame,'すべて再読込み')) {
+          assert.ok(has(frame,'feature/sky-map'));
           assert.ok(has(frame,'server.py'), 'selection changed while waiting');
           stable.push(frame);
           break;
@@ -154,8 +193,12 @@ test('review independent local worktrees in an offline application page', {timeo
     assert.ok(output.includes('次の一致'));
     assert.ok(output.includes('中断'));
     if (reference) assert.ok(output.equals(reference),route+' produced different frames');
-    reference = output;
+    reference ??= output;
+    if (saved) t.diagnostic(route+' rendered '+stable.length+' stable frames');
   }
+  assert.deepEqual(snapshot(),before);
+  if (saved) return;
+  const { launch } = await import(pathToFileURL(host));
   const css = fs.readFileSync(path.join(root,'ui/board.css'),'utf8');
   const app = await launch({executable:process.env.CERUNE, settings, css, headless:true,
     viewport:{width:1360,height:900},
