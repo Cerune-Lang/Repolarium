@@ -201,7 +201,8 @@ test(title, {timeout:240000}, async t => {
     const has = (frame,text)=>frame.some(c=>c[8]===text);
     try {
       stable.push(await step());
-      stable.push(await step('S\n9\n0\n2'));
+      // An old or hand-edited preference can be valid for the host but outside 0..3.
+      stable.push(await step(saved ? 'S\n9\n5\n0' : 'S\n9\n0\n2'));
       // Select the second repository before collecting the first ticket.
       const selected = await step('A\n101');
       assert.ok(selected.some((c,i)=>c[8]==='title' && selected[i+1][8]===targets[1]));
@@ -229,6 +230,32 @@ test(title, {timeout:240000}, async t => {
       }
       for (const action of ['A\n100','A\n2002','T\n41\nstars','A\n44','A\n43','A\n32','A\n33','A\n3000','A\n30','A\n21','T\n9000\nsrc/','A\n101','A\n24','A\n11','A\n11']) {
         stable.push(await step(action));
+      }
+      const options = await step('A\n5');
+      stable.push(options);
+      function selections(frame) {
+        return [6,7].map(id => frame.find(c => c[0] === 14 && c[1] === id)[2]);
+      }
+      assert.deepEqual(selections(options),[0,0],route);
+      assert.ok(has(options,saved ? '設定を読み取れなかったため、標準の表示を使っています。'
+        : '保存先は起動時に --settings で指定できます。'),route);
+      stable.push(await step('A\n6'),await step('A\n7'));
+      const unconfirmed = '保存結果を確認できませんでした。';
+      const success = '行間と配色を保存しました。';
+      const replies = saved ? [
+        ['8\n3\n0',unconfirmed], // a different request
+        ['9\n0\n0',unconfirmed], // a different value
+        ['9\n3\n3','保存先を確認し、もう一度保存してください。'],
+        ['9\n3\n0',success],
+      ] : [['9\n3\n2','次回も使うには起動時に --settings で保存先を指定してください。']];
+      for (const [reply,message] of replies) {
+        const request = await step('A\n10');
+        assert.deepEqual(request.filter(c=>c[0]===19),[[19,9,3,1,0,0,0,0,'repolarium.display']],route);
+        const result = await step('S\n'+reply);
+        assert.ok(has(result,message),route);
+        assert.equal(has(result,success),message===success,route);
+        assert.deepEqual(selections(result),[1,1],route);
+        stable.push(request,result);
       }
       child.stdin.end('Q\n');
       assert.ok((await stream.next()).done);
