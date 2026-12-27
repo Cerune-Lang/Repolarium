@@ -86,6 +86,12 @@ Stage `scene.ceru` and edit it again. It contributes to both staged and working 
 
 [Long path at 390 pixels wide](images/narrow.png)
 
+## When a search finds no matches
+
+For 129 or more changes, Repolarium takes the first 128 before filtering by path or change type. If only the 129th path matches, the message reports zero matches among the first 128 changes.
+
+The diff search counts Git file headers and hunk headers as lines. If a phrase occurs only on line 513 or later, the message reports zero matches in the first 512 lines. For a file in the list, open its diff to search from the start of that file’s changes.
+
 ## Follow an interaction
 
 Add `--observe` before the first `--` to log frame numbers, event kinds and target IDs to stderr. The [interaction test](../tests/board.mjs) replays the same input through HIR, MIR, SSA and VM on temporary repositories and compares drawing commands. It then operates the board in offline Chrome and checks working files and Git metadata.

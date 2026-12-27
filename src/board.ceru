@@ -181,8 +181,10 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
             shown = shown + 1;
         }
     }
+    limited: bool = repo.changes > array_len(repo.files);
     if shown == 0 {
         if repo.changes == 0 { tag("empty", "変更はありません。"); }
+        else if limited { tag("empty", "先頭128件で条件に合う変更は0件です。"); }
         else { tag("empty", "条件に合う変更はありません。"); }
     }
     ui::end();
@@ -190,7 +192,7 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
     ui::number(shown);
     ui::label("件を表示   /   確認済み");
     ui::number(reviewed);
-    if repo.changes > 128 { ui::label("先頭128件が対象です"); }
+    if limited { ui::label("先頭128件が対象です"); }
     ui::end();
     ui::end();
 }
