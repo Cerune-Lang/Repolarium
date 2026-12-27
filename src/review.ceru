@@ -16,6 +16,7 @@ pub const COMMIT: i64 = 35;
 pub type Page {
     lines: [string],
     notice: string,
+    truncated: bool = false,
 }
 
 pub fn empty(notice: string) -> Page {
@@ -63,7 +64,7 @@ pub fn step(find: Find, delta: i64) -> Find {
     return Find { field: find.field, rows: find.rows, current: (find.current + n + delta) % n };
 }
 
-fn controls(find: Find) -> void {
+fn controls(find: Find, truncated: bool) -> void {
     ui::row("find");
     ui::input(find.field, "差分を検索 · Enter");
     n: i64 = array_len(find.rows);
@@ -73,7 +74,10 @@ fn controls(find: Find) -> void {
         ui::number(n);
         ui::button(43, "前の一致");
         ui::button(44, "次の一致");
-    } else if find.current == 0 { ui::label("一致する行がありません。"); }
+    } else if find.current == 0 {
+        if truncated { ui::label("先頭512行の検索結果は0件です。"); }
+        else { ui::label("一致する行がありません。"); }
+    }
     ui::end();
 }
 
@@ -161,9 +165,7 @@ fn parse(borrow data: [u8]) -> Page {
         }
         start = end + 1;
     }
-    mut notice: string = "";
-    if start < n { notice = "先頭512行を表示しています。"; }
-    return Page { lines: lines, notice: notice };
+    return Page { lines: lines, notice: "", truncated: start < n };
 }
 
 fn row(part: string, value: string) -> void {
@@ -246,9 +248,10 @@ pub fn show(tab: i64, page: Page, first: i64, path: string, find: Find) -> void 
         else { row("heading", "全ファイル"); }
     }
     ui::end();
-    if page.notice != "" { row("message", page.notice); }
+    if page.truncated { row("message", "先頭512行を表示しています。"); }
+    else if page.notice != "" { row("message", page.notice); }
     if tab == WORK || tab == INDEX || tab == COMMIT {
-        if array_len(page.lines) > 0 { controls(find); }
+        if array_len(page.lines) > 0 { controls(find, page.truncated); }
         overview(borrow page.lines, first, borrow find.rows);
     }
     ui::column("patch");

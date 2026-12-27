@@ -108,6 +108,62 @@ function imageRoutes(cerune, directory, targets) {
   });
 }
 
+function sourceRoutes(source) {
+  return [
+    ['HIR','run',source],['MIR','run-mir',source],
+    ['SSA','run-mir',source,'--ssa'],['VM','run-vm',source]
+  ];
+}
+
+test('search limits for 128 changes and 512 diff lines', {skip:saved,timeout:180000}, async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(),'board-limits-'));
+  t.after(() => fs.rmSync(base,{recursive:true,force:true}));
+  const name = 'OrbitKit';
+  const config = setup(base,[name]);
+  const {directory,executable,environment} = JSON.parse(fs.readFileSync(config)).targets[0];
+  const file = path.join(directory,'src/lib.rs');
+  // Git adds five header lines and one line of unchanged context.
+  fs.writeFileSync(file,'base\n'+'line\n'.repeat(505)+'edge512\n');
+  for (let i=1; i<=127; ++i) fs.writeFileSync(path.join(directory,'u'+String(i).padStart(3,'0')),'');
+
+  // Refresh synchronously, review the last visible path, hide it, then reload.
+  const input = [
+    'S\n9\n0\n2','A\n3','T\n9000\nu127','A\n1127','A\n4','A\n3','T\n9000\nu128',
+    'A\n31','T\n41\nedge512','T\n41\nedge513','Q',''
+  ].join('\n');
+  const has = (frame,label) => frame.some(c=>c[8]===label);
+  const numbers = frame => frame.filter(c=>c[0]===13).map(c=>Number(c[1]));
+  for (const extra of [0,1]) {
+    if (extra) {
+      fs.writeFileSync(path.join(directory,'u128'),'');
+      fs.appendFileSync(file,'edge513\n');
+    }
+    const diff = execFileSync(executable,['diff','--no-color','--','src/lib.rs'],{
+      cwd:directory,env:Object.fromEntries(environment),encoding:'utf8',windowsHide:true
+    }).trimEnd().split(/\r?\n/);
+    assert.equal(diff.length,512+extra);
+    assert.equal(diff.at(-1),'+edge'+(512+extra));
+    for (const [route,...args] of sourceRoutes('src/board.ceru')) {
+      const output = execFileSync(process.env.CERUNE || 'cerune',[...args,'--process-config',config,'--',name],{
+        cwd:root,input,windowsHide:true,timeout:30000,maxBuffer:4*1024*1024
+      });
+      const [,,list,match,marked,hidden,reloaded,missing,first,last,beyond] = await Array.fromAsync(frames([output]));
+      assert.equal(list.filter(c=>c[8]==='file').length,128,route);
+      // Total, staged, working, untracked, conflicted, shown and reviewed counts.
+      assert.deepEqual(numbers(list).slice(-7),[128+extra,0,1,127+extra,0,128,0],route);
+      assert.equal(has(list,'先頭128件が対象です'),Boolean(extra),route);
+      assert.ok(has(match,'u127') && has(marked,'✓') && !has(hidden,'u127'),route);
+      assert.ok(has(reloaded,'u127') && !has(reloaded,'✓'),route);
+      assert.ok(has(missing,extra ? '先頭128件で条件に合う変更は0件です。' : '条件に合う変更はありません。'),route);
+      assert.equal(has(first,'先頭512行を表示しています。'),Boolean(extra),route);
+      assert.ok(last.some((c,i)=>c[8]==='hit' && last[i+1][8]==='+edge512'),route);
+      assert.deepEqual(numbers(last).slice(-2),[481,512],route);
+      assert.ok(!has(last,'次の40行') && !has(beyond,'+edge513'),route);
+      assert.ok(has(beyond,extra ? '先頭512行の検索結果は0件です。' : '一致する行がありません。'),route);
+    }
+  }
+});
+
 const title = saved ? 'compare the board on four source routes and saved IR and VM'
   : 'review independent local worktrees in an offline application page';
 test(title, {timeout:240000}, async t => {
@@ -124,10 +180,7 @@ test(title, {timeout:240000}, async t => {
   const source = path.join(root,'src/board.ceru');
   const compiler = process.env.CERUNE || 'cerune';
   const cerune = /[\\/]/.test(compiler) ? path.resolve(compiler) : compiler;
-  const routes = [
-    ['HIR','run',source],['MIR','run-mir',source],
-    ['SSA','run-mir',source,'--ssa'],['VM','run-vm',source]
-  ];
+  const routes = sourceRoutes(source);
   if (saved) routes.push(...imageRoutes(cerune,preferences,targets));
   let reference;
   for (const [route,...args] of routes) {
