@@ -53,6 +53,8 @@ start A → stop → restart → collect the old result → start a new request 
 
 The board polls the ticket on each timer event and discards late replies from a stopped scan. Refreshing one repository, opening a diff and browsing history still wait for Git. Each successful or failed refresh clears review marks for that repository. The display preferences file is a dedicated local JSON file. Omit `--settings` for a temporary session.
 
+If the saved display value is invalid, the board opens with standard spacing and daytime colors. It waits for you to save before replacing the value. If a save fails, your selections stay visible so you can retry.
+
 ## Review changes
 
 | Control | Effect |

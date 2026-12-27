@@ -197,6 +197,27 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
     ui::end();
 }
 
+const DISPLAY_ID: i64 = 9;
+
+fn request_save(compact: bool, dark: bool) -> i64 {
+    mut value: i64 = 0;
+    if compact { value = value + 1; }
+    if dark { value = value + 2; }
+    ui::begin("Repolarium", 15726591, 1717332, 2056891);
+    ui::save_setting(DISPLAY_ID, "repolarium.display", value);
+    ui::present();
+    return value;
+}
+
+fn save_status(saved: ui::Event, value: i64) -> string {
+    if saved.id != DISPLAY_ID || saved.x != value {
+        return "保存結果を確認できませんでした。";
+    }
+    if saved.y == ui::OK { return "行間と配色を保存しました。"; }
+    if saved.y == ui::DISABLED { return "次回も使うには起動時に --settings で保存先を指定してください。"; }
+    return "保存先を確認し、もう一度保存してください。";
+}
+
 fn settings(compact: bool, dark: bool, status: string) -> void {
     ui::column("settings");
     tag("heading", "表示設定");
@@ -220,7 +241,7 @@ fn main() -> void {
         return;
     }
     ui::begin("Repolarium", 15726591, 1717332, 2056891);
-    ui::load_setting(9, "repolarium.display", 0);
+    ui::load_setting(DISPLAY_ID, "repolarium.display", 0);
     ui::present();
     restored: ui::Event = ui::next_event();
     if restored.kind != ui::SETTING { return; }
@@ -243,11 +264,17 @@ fn main() -> void {
     mut query: string = "";
     mut hide: bool = false;
     mut options: bool = false;
-    mut compact: bool = restored.x % 2 == 1;
-    mut dark: bool = restored.x >= 2 && restored.x <= 3;
+    mut compact: bool = false;
+    mut dark: bool = false;
     mut status: string = "行間と配色を次回も使えます。";
-    if restored.y == ui::DISABLED { status = "保存先は起動時に --settings で指定できます。"; }
-    if restored.y == ui::FAILED { status = "設定ファイルを読み取れませんでした。"; }
+    if restored.id != DISPLAY_ID || restored.y == ui::FAILED || restored.x > 3 {
+        status = "設定を読み取れなかったため、標準の表示を使っています。";
+    } else if restored.y == ui::DISABLED {
+        status = "保存先は起動時に --settings で指定できます。";
+    } else if restored.y == ui::OK {
+        compact = restored.x % 2 == 1;
+        dark = restored.x >= 2;
+    }
     mut tab: i64 = review::FILES;
     mut page: review::Page = review::empty("");
     mut path: string = "";
@@ -368,16 +395,10 @@ fn main() -> void {
             }
             mut fetch: bool = false;
             if id == 10 && options {
-                mut value: i64 = 0;
-                if compact { value = value + 1; }
-                if dark { value = value + 2; }
-                ui::begin("Repolarium", 15726591, 1717332, 2056891);
-                ui::save_setting(9, "repolarium.display", value);
-                ui::present();
+                value: i64 = request_save(compact, dark);
                 saved: ui::Event = ui::next_event();
                 if saved.kind != ui::SETTING { return; }
-                if saved.y == ui::OK { status = "行間と配色を保存しました。"; }
-                else { status = "保存先と --settings の指定を確認してください。"; }
+                status = save_status(saved, value);
             }
             if id >= review::FILES && id <= review::BRANCHES {
                 tab = id;
