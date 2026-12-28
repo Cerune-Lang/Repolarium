@@ -55,6 +55,14 @@ A の読取り開始 → 中断 → 再開 → 前の結果を回収 → 新し�
 
 保存した表示設定の値が範囲外のときは、標準の行間と昼の配色で開きます。「表示設定を保存」を押すと新しい値を書き込みます。保存に失敗したときも画面には選んだ設定が残り、そのまま再試行できます。
 
+## コミットの差を見る
+
+![OrbitKit の main にだけ1件、team/ベータにだけ2件。変更ファイルは0件](images/upstream.png)
+
+一覧で OrbitKit を選ぶと、手元の `main` と追跡先の `team/ベータ` を比較できます。「手元のみ 1」は手元だけにあるコミットが1件、「追跡先のみ 2」は追跡先だけにあるコミットが2件という意味です。両方が0件なら「追跡先と一致」と表示します。
+
+[Git が返すブランチ情報](https://git-scm.com/docs/git-status#_branch_headers)の `branch.upstream` と `branch.ab` を、変更ファイルと同じ読取りで取得します。リモートの追跡先には手元に保存された参照を使います。最新の状態を調べるときは、普段の方法で fetch した後に「再読込み」を選びます。追跡先を設定していない場合は比較欄を省き、追跡先の名前だけ分かる場合は「比較できません」と表示します。
+
 ## 変更を確認する
 
 | 操作 | 画面の変化 |
@@ -104,7 +112,7 @@ Windows では環境変数 `CERUNE_GUI` に `cerune-gui.exe` の絶対パスを�
 
 ### 保存した IR と VM で同じ操作を試す
 
-ソースからの実行には公開版 v0.12.0 が使えます。保存したアプリで `std:process::task` を使うには、[Cerune #651](https://github.com/Cerune-Lang/Cerune/pull/651) を含む開発版を `CERUNE` に指定します。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
+ソースからの実行には公開版 v0.12.0 が使えます。保存と読込みには [CI と同じ開発版](https://github.com/Cerune-Lang/Cerune/tree/257aba22d91ee6c4de64af55367ee6ddd53b7f26) を `CERUNE` に指定します。ボードは [#651 の子プロセス処理](https://github.com/Cerune-Lang/Cerune/pull/651) を使い、標準モジュールのソースを 32 KiB より多く含むため、[#695 の 64 KiB 対応](https://github.com/Cerune-Lang/Cerune/pull/695) も必要です。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
 
 環境変数 `BOARD_SAVED` を `1` にして、Node.js 22 以降で `node --test tests/board.mjs` を実行します。画面の確認には描画命令を直接使います。
 

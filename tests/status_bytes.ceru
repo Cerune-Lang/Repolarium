@@ -10,7 +10,7 @@ fn main() -> void {
     print(header_error("# branch.head \0# branch.head main\0"));
     print(header_error("# branch.head main\0# branch.head other\0"));
 
-    // The branch name is longer than all five record markers combined.
+    // Keep the 53-byte input length and the 848-byte allocation check in sync.
     mut data: [u8] = text::to_bytes("# branch.head feature/日本語のブランチ\0? a b\0");
     branch: = git::parse("test", borrow data, false);
     print(branch.branch);

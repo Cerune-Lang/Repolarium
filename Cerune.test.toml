@@ -39,3 +39,10 @@ routes = ["hir", "mir", "ssa", "vm"]
 [tests.records.expect]
 termination = "normal"
 stdout = "incomplete path\ntrue\nincomplete record\ntrue\nincomplete path\ntrue\nincomplete path\ntrue\n1\ntrue\n"
+
+[tests.tracking]
+target = "tracking"
+routes = ["hir", "mir", "ssa", "vm"]
+[tests.tracking.expect]
+termination = "normal"
+stdout = "team/星\nunknown\nteam/星\nunknown\nteam/星\n0\n0\nteam/星\n12\n345\nmissing upstream\nduplicate upstream\nduplicate branch counts\ninvalid upstream\ninvalid branch counts\ninvalid branch counts\ninvalid branch counts\ninvalid branch counts\ninvalid branch counts\nincomplete git status\n"

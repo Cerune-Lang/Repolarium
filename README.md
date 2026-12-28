@@ -6,6 +6,8 @@
 
 [画面を開く](docs/board.md) · [画面のソース](src/board.ceru) · [Git の読取り処理](src/git.ceru) · [HEAD と CI の合格コミットを照合する](docs/ci.md)
 
+一覧の「手元のみ」「追跡先のみ」はコミット数、右端は変更ファイル数です。OrbitKit は変更ファイルが 0 件でも、手元にだけあるコミットが 1 件あります。
+
 ![テスト用の Asteria を選択した画面。変更5件のうち scene.ceru にはステージ済みと作業中の編集が両方あります](docs/images/workspace.png)
 
 [libgit2 を使う方法](docs/libgit2.md)では、同じ作業ディレクトリを C 関数から読み、Git CLI の結果と照合できます。
@@ -34,7 +36,7 @@ cerune run src/main.ceru --process-config ../git.json -- repo
 
 `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch -z --no-renames --untracked-files=normal --ignore-submodules=all` を起動します。シェルを介さず、作業ディレクトリと実行ファイルは登録先から取得します。Git はローカルの設定やフィルターを使うことがあるため、管理しているリポジトリで試してください。
 
-- NUL ごとに 1 レコードを読み、CLI では `# branch.head` の値だけを UTF-8 に変換します。ファイル名の空白や改行は件数に影響しません。
+- CLI は NUL で区切ったファイルの変更記録を数えるため、空白や改行を含むファイル名も扱えます。ブランチ名（`branch.head`）と追跡先（`branch.upstream`）は UTF-8 で読み、`branch.ab` で双方のコミット数を確認します。
 - 通常の変更、競合、未追跡の各レコードを 1 件と数えます。未追跡ディレクトリはまとめて 1 件、名前変更は削除と追加です。サブモジュールの変更は集計対象外です。
 - 1 回の上限は標準出力 64 KiB、標準エラー 4 KiB、10 秒です。上限超過時は失敗理由を表示し、途中までの出力から件数を推測しません。
 

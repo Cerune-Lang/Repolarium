@@ -29,3 +29,7 @@ entry = "tests/status_bytes.ceru"
 [targets.status-records]
 kind = "test"
 entry = "tests/status_records.ceru"
+
+[targets.tracking]
+kind = "test"
+entry = "tests/tracking.ceru"
