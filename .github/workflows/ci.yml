@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Cerune-Lang/Cerune
-          ref: eba972aaa73913cee9db92906a9db22e97e91657 # Cerune #651, saved child process tasks
+          ref: 257aba22d91ee6c4de64af55367ee6ddd53b7f26 # Includes #651 (tasks) and #695 (64 KiB of standard modules)
           path: Cerune
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.98.0

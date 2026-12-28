@@ -112,7 +112,7 @@ Windows では環境変数 `CERUNE_GUI` に `cerune-gui.exe` の絶対パスを�
 
 ### 保存した IR と VM で同じ操作を試す
 
-ソースからの実行には公開版 v0.12.0 が使えます。保存したアプリで `std:process::task` を使うには、[Cerune #651](https://github.com/Cerune-Lang/Cerune/pull/651) を含む開発版を `CERUNE` に指定します。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
+ソースからの実行には公開版 v0.12.0 が使えます。保存と読込みには [CI と同じ開発版](https://github.com/Cerune-Lang/Cerune/tree/257aba22d91ee6c4de64af55367ee6ddd53b7f26) を `CERUNE` に指定します。ボードは [#651 の子プロセス処理](https://github.com/Cerune-Lang/Cerune/pull/651) を使い、標準モジュールのソースを 32 KiB より多く含むため、[#695 の 64 KiB 対応](https://github.com/Cerune-Lang/Cerune/pull/695) も必要です。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
 
 環境変数 `BOARD_SAVED` を `1` にして、Node.js 22 以降で `node --test tests/board.mjs` を実行します。画面の確認には描画命令を直接使います。
 

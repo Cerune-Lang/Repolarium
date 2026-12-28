@@ -112,7 +112,7 @@ On Windows, set `CERUNE_GUI` to the absolute path of `cerune-gui.exe` to test th
 
 ### Replay the same actions from saved IR and VM images
 
-You can run the source with v0.12.0. To run `std:process::task` from a saved image, set `CERUNE` to a development build that includes [Cerune #651](https://github.com/Cerune-Lang/Cerune/pull/651). On Linux, set `CERUNE_TEST_PROCESS_SUPERVISOR` as shown above.
+You can run the source with v0.12.0. To save and load the board, set `CERUNE` to [the development build used in CI](https://github.com/Cerune-Lang/Cerune/tree/257aba22d91ee6c4de64af55367ee6ddd53b7f26). The board uses [saved process tasks from #651](https://github.com/Cerune-Lang/Cerune/pull/651) and bundles over 32 KiB of standard module source, which requires [the 64 KiB allowance from #695](https://github.com/Cerune-Lang/Cerune/pull/695). On Linux, set `CERUNE_TEST_PROCESS_SUPERVISOR` as shown above.
 
 Set `BOARD_SAVED` to `1` and run `node --test tests/board.mjs` with Node.js 22+. This test reads drawing commands directly and needs only the protocol module from the GUI host.
 
