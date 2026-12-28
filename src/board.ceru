@@ -54,6 +54,33 @@ fn facets() -> void {
     ui::end();
 }
 
+fn tracking(repo: git::Snapshot, compact: bool) -> void {
+    if repo.upstream == "" { return; }
+    ui::row("tracking");
+    if !compact { ui::label(concat("コミット比較 · ", repo.upstream)); }
+    match repo.distance {
+        git::Distance::Unknown {} => { ui::label("比較できません"); },
+        git::Distance::Counts { ahead: ahead, behind: behind } => {
+            if ahead == 0 && behind == 0 {
+                ui::label("追跡先と一致");
+            }
+            if ahead > 0 {
+                ui::row("ahead");
+                ui::label("手元のみ");
+                ui::number(ahead);
+                ui::end();
+            }
+            if behind > 0 {
+                ui::row("behind");
+                ui::label("追跡先のみ");
+                ui::number(behind);
+                ui::end();
+            }
+        },
+    }
+    ui::end();
+}
+
 fn repo_row(repo: git::Snapshot, index: i64, active: bool, pinned: bool) -> void {
     ui::action(100 + index, active);
     ui::row("repo");
@@ -62,12 +89,12 @@ fn repo_row(repo: git::Snapshot, index: i64, active: bool, pinned: bool) -> void
     ui::label(repo.name);
     if repo.error == "pending" { ui::label("未取得"); }
     else if repo.error != "" { ui::label("取得できません"); }
-    else { ui::label(repo.branch); }
+    else { ui::label(repo.branch); tracking(repo, true); }
     ui::end();
     if pinned { tag("pin", "★"); }
     if repo.error == "pending" { tag("clean", "…"); }
     else if repo.error != "" { tag("warning", "!"); }
-    else if repo.changes != 0 { ui::number(repo.changes); }
+    else if repo.changes != 0 || repo.upstream != "" { ui::number(repo.changes); }
     else { tag("clean", "✓"); }
     ui::end();
     ui::end();
@@ -122,7 +149,7 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
     ui::column("summary");
     tag("eyebrow", "WORKING TREE");
     tag("title", repo.name);
-    if repo.error == "" { tag("branch", repo.branch); }
+    if repo.error == "" { tag("branch", repo.branch); tracking(repo, false); }
     else if repo.error == "pending" { tag("branch", "未取得"); }
     else { tag("warning", repo.error); }
     ui::end();
@@ -183,7 +210,7 @@ fn details(repo: git::Snapshot, index: i64, pinned: bool, filter: i64, query: st
     }
     limited: bool = repo.changes > array_len(repo.files);
     if shown == 0 {
-        if repo.changes == 0 { tag("empty", "変更はありません。"); }
+        if repo.changes == 0 { tag("empty", "作業ファイルの変更は0件です。"); }
         else if limited { tag("empty", "先頭128件で条件に合う変更は0件です。"); }
         else { tag("empty", "条件に合う変更はありません。"); }
     }

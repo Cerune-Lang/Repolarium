@@ -6,6 +6,8 @@ Review changes, diffs, history and branches across local Git worktrees in one wi
 
 [Open the board](docs/board.en.md) · [View code](src/board.ceru) · [Read Git status](src/git.ceru) · [Compare HEAD with the passing CI commit](docs/ci.en.md)
 
+The list shows commits unique to your branch (手元のみ) or its upstream (追跡先のみ). The badge on the right counts changed files. OrbitKit has a clean working tree and one local-only commit.
+
 ![Asteria test workspace with five changed paths. The row for scene.ceru shows both staged and unstaged edits.](docs/images/workspace.png)
 
 Use the [Cerune v0.12.0 kit](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0). For [CI queries over HTTPS](docs/ci.en.md), build the same version with `tls`. Repolarium uses `std:string::try_from_utf8_slice` to [decode selected Git fields](docs/bytes.en.md). The board and CLI share the same Git configuration. You can switch repositories or stop a running scan on the board.
@@ -34,7 +36,7 @@ Add another entry to `targets` and pass `-- repo tools` to query both in order. 
 
 The child runs `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch -z --no-renames --untracked-files=normal --ignore-submodules=all`. The registration supplies the executable and directory directly without a shell. Use repositories you control because Git may use local configuration and filters.
 
-- Read one NUL-delimited record at a time. The CLI decodes only the `# branch.head` value as UTF-8. Spaces and newlines in paths do not affect the count.
+- The CLI counts NUL-delimited file records, including paths with spaces or newlines. It reads `branch.head` and `branch.upstream` as UTF-8 and checks the ahead and behind counts in `branch.ab`.
 - Count each ordinary change, conflict or untracked record once. An untracked directory counts once. A rename counts as deletion and addition. Submodule changes are excluded.
 - Each call allows 64 KiB of stdout, 4 KiB of stderr and 10 seconds. On overflow the program reports failure and discards partial counts.
 

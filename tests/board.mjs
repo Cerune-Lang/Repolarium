@@ -48,6 +48,7 @@ function setup(base, targets) {
     git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Fixture');
     if (i===0) {
       git('branch','release/preview');
+      git('branch','--set-upstream-to=release/preview');
       write(files[0],'scene.draw(stars);\n');
       write(files[1],'geometry\n');
       git('add','src');
@@ -55,6 +56,17 @@ function setup(base, targets) {
       write(files[2],'updated\n');
       write('src/palette.ceru','new\n');
       write('tests/星図の表示.ceru','new\n');
+    }
+    if (i===1) {
+      // A clean worktree can have commits on both sides. All refs are local.
+      const commit=message=>git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+        'commit','--allow-empty','-qm',message);
+      git('switch','-q','-c','team/ベータ');
+      commit('first on team');
+      commit('second on team');
+      git('switch','-q','main');
+      commit('local only');
+      git('branch','--set-upstream-to=team/ベータ');
     }
     if (i===2) {
       write('theme.css','updated\n');
@@ -71,6 +83,10 @@ function setup(base, targets) {
       write('chapter 1.txt','unrelated\n');
     }
     if (i===4) {
+      git('branch','previous');
+      git('branch','--set-upstream-to=previous');
+      git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+        'commit','--allow-empty','-qm','ahead of previous');
       // Three merge stages for the same path, without touching a real worktree.
       const stages=['base','ours','theirs'].map((value,j)=>{
         const hash=execFileSync(gitPath,['hash-object','-w','--stdin'],
@@ -221,6 +237,8 @@ test(title, {timeout:240000}, async t => {
         const frame=await step('F\n12');
         if(has(frame,'すべて再読込み')) {
           assert.ok(has(frame,'feature/sky-map'));
+          assert.ok(has(frame,'追跡先と一致') && has(frame,'手元のみ'),route);
+          assert.ok(has(frame,'コミット比較 · previous'),route);
           assert.ok(has(frame,'server.py'), 'selection changed while waiting');
           stable.push(frame);
           break;
@@ -335,6 +353,9 @@ test(title, {timeout:240000}, async t => {
   const initialTicks=app.snapshot().filter(e=>e.kind==='tick').length;
   assert.ok(initialTicks>=6);
   assert.equal(await part('title').textContent(),'Asteria');
+  const summary = part('summary').locator('[data-part="tracking"]');
+  assert.equal(await summary.textContent(),'コミット比較 · release/preview追跡先と一致');
+  assert.match(await id(101).textContent(),/手元のみ1追跡先のみ2/);
   assert.equal(await files.count(),5);
   assert.deepEqual(await part('metrics').locator('.number').allTextContents(),['5','2','2','2','0']);
   await view('01-workspace','Asteria の変更5件。scene.ceru にはステージ済みの編集と、その後の編集があります。');
@@ -371,7 +392,11 @@ test(title, {timeout:240000}, async t => {
   await click(101);
   assert.equal(await files.count(),0);
   assert.equal(await part('branch').textContent(),'main');
+  assert.equal(await summary.textContent(),'コミット比較 · team/ベータ手元のみ1追跡先のみ2');
+  assert.equal(await part('empty').textContent(),'作業ファイルの変更は0件です。');
+  await view('10-upstream','作業ファイルの変更は0件。手元にだけ1件、追跡先にだけ2件のコミットがあります。');
   await click(102);
+  assert.equal(await summary.count(),0);
   await click(2);
   assert.match(await part('repo').first().textContent(),/^Lumina/);
   await click(5);
@@ -479,7 +504,7 @@ test(title, {timeout:240000}, async t => {
     const nativeSettings = path.join(preferences,'native.json');
     const images = path.join(preferences,'native');
     fs.writeFileSync(script,[
-      'click 11','click 3','expect Asteria','save 08-list',
+      'click 11','click 3','expect Asteria','expect 追跡先と一致','save 08-list',
       'click 2002','expect src/scene.ceru','save 07-native',
       'click 32','click 34','click 33','click 3000','click 30',
       'click 9000','type src/','enter','expect src/scene.ceru',

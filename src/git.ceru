@@ -1,5 +1,6 @@
 import "std:bytes" as scan;
 import "std:option" as opt;
+import "std:num" as num;
 import "std:process" as types;
 import "std:process::run" as process;
 import "std:string" as text;
@@ -12,7 +13,14 @@ pub type Change {
     untracked: bool,
 }
 
+pub enum Distance {
+    Unknown,
+    Counts { ahead: i64, behind: i64 },
+}
+
 pub type Snapshot {
+    upstream: string = "",
+    distance: Distance,
     name: string,
     branch: string,
     error: string,
@@ -45,7 +53,7 @@ fn empty_files() -> [Change] {
 }
 
 pub fn failed(name: string, reason: string) -> Snapshot {
-    return Snapshot { name: name, branch: "", error: reason, changes: 0, files: empty_files() };
+    return Snapshot { name: name, branch: "", distance: Distance::Unknown {}, error: reason, changes: 0, files: empty_files() };
 }
 
 fn decode(borrow data: [u8]) -> string {
@@ -53,6 +61,28 @@ fn decode(borrow data: [u8]) -> string {
         text::FromUtf8::Ok { text: value } => { return value; },
         text::FromUtf8::Invalid { offset: offset } => { return "(non-UTF-8 path)"; },
     }
+}
+
+fn count(borrow digits: [u8]) -> opt::Option<i64> {
+    if array_len(digits) == 0 || digits[0] == 45u8 { return opt::Option::<i64>::None {}; }
+    num::ParseI64::Value { value: value } = num::parse_i64(decode(borrow digits)) else {
+        return opt::Option::<i64>::None {};
+    };
+    return opt::Option::<i64>::Some { value: value };
+}
+
+// Git writes "+<ahead> -<behind>". A quick check can report "+? -?".
+fn parse_counts(borrow data: [u8]) -> opt::Option<Distance> {
+    end: = array_len(data);
+    if end < 5 || data[0] != 43u8 { return opt::Option::<Distance>::None {}; }
+    gap: [u8; 2] = [32u8, 45u8];
+    middle: i64 = scan::find(borrow data, borrow gap)?;
+    if end == 5 && middle == 2 && data[1] == 63u8 && data[4] == 63u8 {
+        return opt::Option::<Distance>::Some { value: Distance::Unknown {} };
+    }
+    ahead: i64 = count(borrow data[1 .. middle])?;
+    behind: i64 = count(borrow data[middle + 2 .. end])?;
+    return opt::Option::<Distance>::Some { value: Distance::Counts { ahead: ahead, behind: behind } };
 }
 
 // Porcelain v2 -z leaves paths unquoted. Only the fixed record prefix uses spaces.
@@ -64,10 +94,16 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
     mut conflicts: i64 = 0;
     if details { array_reserve(files, 128); }
     mut branch: string = "";
+    mut upstream: string = "";
+    mut distance: Distance = Distance::Unknown {};
+    mut saw_counts: bool = false;
     mut changes: i64 = 0;
     mut start: i64 = 0;
     nul: [u8; 1] = [0u8];
-    head_key: [u8] = text::to_bytes("# branch.head ");
+    branch_key: = text::to_bytes("# branch.");
+    head_key: = text::to_bytes("head ");
+    upstream_key: = text::to_bytes("upstream ");
+    counts_key: = text::to_bytes("ab ");
     header: [u8] = text::to_bytes("# ");
     ordinary: [u8] = text::to_bytes("1 ");
     unmerged: [u8] = text::to_bytes("u ");
@@ -82,19 +118,38 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
                 return failed(name, "incomplete git status");
             },
         }
-        if scan::starts_with(borrow bytes[start .. end], borrow head_key) {
-            if branch != "" {
-                return failed(name, "duplicate branch");
-            }
-            first: i64 = start + array_len(head_key);
-            if first == end { return failed(name, "incomplete git status"); }
-            match text::try_from_utf8_slice(borrow bytes[first .. end]) {
-                text::FromUtf8::Ok { text: head } => {
-                    branch = head;
-                },
-                text::FromUtf8::Invalid { offset: offset } => {
-                    return failed(name, "invalid branch encoding");
-                },
+        if scan::starts_with(borrow bytes[start .. end], borrow branch_key) {
+            key: = start + array_len(branch_key);
+            if scan::starts_with(borrow bytes[key .. end], borrow head_key) {
+                if branch != "" {
+                    return failed(name, "duplicate branch");
+                }
+                first: i64 = key + array_len(head_key);
+                if first == end { return failed(name, "incomplete git status"); }
+                match text::try_from_utf8_slice(borrow bytes[first .. end]) {
+                    text::FromUtf8::Ok { text: head } => {
+                        branch = head;
+                    },
+                    text::FromUtf8::Invalid { offset: offset } => {
+                        return failed(name, "invalid branch encoding");
+                    },
+                }
+            } else if scan::starts_with(borrow bytes[key .. end], borrow upstream_key) {
+                if upstream != "" { return failed(name, "duplicate upstream"); }
+                first: = key + array_len(upstream_key);
+                text::FromUtf8::Ok { text: target } = text::try_from_utf8_slice(borrow bytes[first .. end]) else {
+                    return failed(name, "invalid upstream");
+                };
+                if target == "" { return failed(name, "invalid upstream"); }
+                upstream = target;
+            } else if scan::starts_with(borrow bytes[key .. end], borrow counts_key) {
+                if saw_counts { return failed(name, "duplicate branch counts"); }
+                saw_counts = true;
+                first: = key + array_len(counts_key);
+                opt::Option::<Distance>::Some { value: parsed } = parse_counts(borrow bytes[first .. end]) else {
+                    return failed(name, "invalid branch counts");
+                };
+                distance = parsed;
             }
         } else if scan::starts_with(borrow bytes[start .. end], borrow ordinary) || scan::starts_with(borrow bytes[start .. end], borrow unmerged) || scan::starts_with(borrow bytes[start .. end], borrow untracked) {
             fresh: bool = bytes[start] == 63u8;
@@ -138,10 +193,11 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
         }
         start = end + 1;
     }
+    if saw_counts && upstream == "" { return failed(name, "missing upstream"); }
     if branch == "" {
         return failed(name, "incomplete git status");
     }
-    return Snapshot { name: name, branch: branch, changes: changes, files: files, error: "", staged: staged, work: work, untracked: others, conflicts: conflicts };
+    return Snapshot { name: name, branch: branch, upstream: upstream, distance: distance, changes: changes, files: files, error: "", staged: staged, work: work, untracked: others, conflicts: conflicts };
 }
 
 pub fn inspect(name: string) -> Snapshot {
