@@ -7,6 +7,7 @@ import "std:string" as text;
 
 pub type Change {
     path: string,
+    path_utf8: bool,
     staged: string,
     work: string,
     conflict: bool,
@@ -49,23 +50,28 @@ fn request(name: string, arguments: [string]) -> types::Request {
 }
 
 fn empty_files() -> [Change] {
-    return array_repeat::<Change>(Change { path: "", staged: "", work: "", conflict: false, untracked: false }, 0);
+    return array_repeat::<Change>(Change { path: "", path_utf8: false, staged: "", work: "", conflict: false, untracked: false }, 0);
 }
 
 pub fn failed(name: string, reason: string) -> Snapshot {
     return Snapshot { name: name, branch: "", distance: Distance::Unknown {}, error: reason, changes: 0, files: empty_files() };
 }
 
-fn decode(borrow data: [u8]) -> string {
+type Decoded {
+    value: string,
+    utf8: bool,
+}
+
+fn decode(borrow data: [u8]) -> Decoded {
     match text::try_from_utf8_slice(borrow data) {
-        text::FromUtf8::Ok { text: value } => { return value; },
-        text::FromUtf8::Invalid { offset: offset } => { return "(non-UTF-8 path)"; },
+        text::FromUtf8::Ok { text: value } => { return Decoded { value: value, utf8: true }; },
+        text::FromUtf8::Invalid { offset: _ } => { return Decoded { value: "(non-UTF-8 path)", utf8: false }; },
     }
 }
 
 fn count(borrow digits: [u8]) -> opt::Option<i64> {
     if array_len(digits) == 0 || digits[0] == 45u8 { return opt::Option::<i64>::None {}; }
-    num::ParseI64::Value { value: value } = num::parse_i64(decode(borrow digits)) else {
+    num::ParseI64::Value { value: value } = num::parse_i64(decode(borrow digits).value) else {
         return opt::Option::<i64>::None {};
     };
     return opt::Option::<i64>::Some { value: value };
@@ -173,8 +179,8 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
                 if fresh {
                     others = others + 1;
                 } else {
-                    x = decode(borrow bytes[start + 2 .. start + 3]);
-                    y = decode(borrow bytes[start + 3 .. start + 4]);
+                    x = decode(borrow bytes[start + 2 .. start + 3]).value;
+                    y = decode(borrow bytes[start + 3 .. start + 4]).value;
                     if conflict {
                         conflicts = conflicts + 1;
                     } else {
@@ -183,8 +189,11 @@ pub fn parse(name: string, borrow bytes: [u8], details: bool) -> Snapshot {
                     }
                 }
                 if array_len(files) < 128 {
-                    path: string = decode(borrow bytes[first .. end]);
-                    added: bool = array_try_push(files, Change { path: path, staged: x, work: y, conflict: conflict, untracked: fresh });
+                    path: = decode(borrow bytes[first .. end]);
+                    added: bool = array_try_push(files, Change {
+                        path: path.value, path_utf8: path.utf8,
+                        staged: x, work: y, conflict: conflict, untracked: fresh,
+                    });
                     if !added { return failed(name, "capacity exceeded"); }
                 }
             }

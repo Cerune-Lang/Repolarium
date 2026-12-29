@@ -10,6 +10,21 @@ fn compare(record: string) -> void {
     print(summary.error == board.error && summary.changes == 0 && board.changes == 0 && array_len(board.files) == 0);
 }
 
+fn paths() -> void {
+    prefix: = "# branch.head main\01 .M N... 100644 100644 100644 a b (non-UTF-8 path)\01 M. N... 100644 100644 100644 a b ";
+    mut bytes: [u8] = text::to_bytes(concat(prefix, "x\0? new\nfile\0"));
+    bytes[byte_len(prefix)] = 255u8;
+    summary: = git::parse("test", borrow bytes, false);
+    board: = git::parse("test", borrow bytes, true);
+    print(summary.changes == 3 && board.changes == 3 && array_len(board.files) == 3);
+    print(board.files[0].path);
+    print(board.files[0].path_utf8);
+    print(board.files[1].path);
+    print(board.files[1].path_utf8);
+    print(board.files[2].path);
+    print(board.files[2].path_utf8 && board.files[2].untracked);
+}
+
 fn main() -> void {
     compare("? \0");
     compare("1 M\0");
@@ -19,4 +34,5 @@ fn main() -> void {
     print(git::parse("test", borrow bytes, false).changes);
     board: = git::parse("test", borrow bytes, true);
     print(board.files[0].path == " file name");
+    paths();
 }
