@@ -115,12 +115,17 @@ fn matches(change: git::Change, filter: i64, query: string) -> bool {
     if filter == 23 && !change.untracked { return false; }
     if filter == 24 && !change.conflict { return false; }
     if query == "" { return true; }
+    if !change.path_utf8 { return false; }
     bytes: [u8] = text::to_bytes(change.path);
     needle: [u8] = text::to_bytes(query);
     return match scan::find(borrow bytes, borrow needle) {
         opt::Option::<i64>::Some { value: offset } => true,
         opt::Option::<i64>::None {} => false,
     };
+}
+
+fn can_diff(file: git::Change) -> bool {
+    return file.path_utf8 && !file.untracked;
 }
 
 fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
@@ -131,6 +136,7 @@ fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
     else { tag("mark", ""); }
     tag("path", file.path);
     ui::row("badges");
+    if !file.path_utf8 { tag("warning", "UTF-8 以外"); }
     if file.conflict { tag("warning", "競合"); }
     else if file.untracked { tag("new", "未追跡"); }
     else {
@@ -140,7 +146,7 @@ fn file_row(index: i64, file: git::Change, reviewed: bool) -> void {
     ui::end();
     ui::end();
     ui::end();
-    if !file.untracked && file.path != "(non-UTF-8 path)" { ui::button(2000 + index, "差分"); }
+    if can_diff(file) { ui::button(2000 + index, "差分"); }
     ui::end();
 }
 
@@ -438,8 +444,9 @@ fn main() -> void {
             if id == 38 { tab = review::LOG; fetch = true; }
             if id == 39 { path = ""; fetch = true; }
             if id >= 2000 && id < 2000 + array_len(repos[active].files) {
-                query = "";
                 item: git::Change = repos[active].files[id - 2000];
+                if !can_diff(item) { continue; }
+                query = "";
                 path = item.path;
                 tab = review::WORK;
                 if !item.conflict && (item.work == "." || filter == 21) { tab = review::INDEX; }

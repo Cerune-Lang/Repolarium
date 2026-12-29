@@ -92,7 +92,9 @@ Use Tab to move and Enter to select. Repolarium keeps review marks in memory and
 
 ![Lumina pinned to the top with compact rows and night colors enabled](images/settings.png)
 
-Stage `scene.ceru` and edit it again. It contributes to both staged and working tree counts but counts once in the total. Conflicted paths have their own category. Counts cover the full response. The list and search cover the first 128 changes. Invalid UTF-8 paths appear as `(non-UTF-8 path)`. Exceeding the Git output limit shows a failed scan.
+Stage `scene.ceru` and edit it again. It contributes to both staged and working tree counts but counts once in the total. Conflicted paths have their own category. Counts cover the full response. The list and search cover the first 128 changes. Exceeding the Git output limit shows a failed scan.
+
+When a filename from Git cannot be decoded as UTF-8, the list shows `(non-UTF-8 path)` with a “UTF-8 以外” badge. You can still mark the row as reviewed. Path searches and per-file diffs use names that decoded successfully. If a file is actually named `(non-UTF-8 path)`, you can search for that name and open its diff when Git tracks it.
 
 [Long path at 390 pixels wide](images/narrow.png)
 

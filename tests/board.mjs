@@ -131,6 +131,51 @@ function sourceRoutes(source) {
   ];
 }
 
+test('only the real (non-UTF-8 path) name can be searched and sent to git diff', {skip:saved}, async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(),'board-paths-'));
+  t.after(() => fs.rmSync(base,{recursive:true,force:true}));
+  const name = 'OrbitKit';
+  const config = setup(base,[name]);
+  const settings = JSON.parse(fs.readFileSync(config));
+  const {directory,executable,environment} = settings.targets[0];
+  const git = (args,input) => execFileSync(executable,args,{
+    cwd:directory,env:Object.fromEntries(environment),input,windowsHide:true,timeout:15000
+  });
+  const literal = '(non-UTF-8 path)';
+  const untracked = windows ? 'new file' : 'new\nfile';
+  fs.writeFileSync(path.join(directory,literal),'base\n');
+  git(['add','--',literal]);
+  fs.writeFileSync(path.join(directory,literal),'literal edit\n');
+  fs.writeFileSync(path.join(directory,untracked),'new\n');
+  // Insert a tracked byte FF directly into the index, even on Windows.
+  const hash = git(['rev-parse',':src/lib.rs']).toString().trim();
+  git(['update-index','-z','--index-info'],Buffer.concat([Buffer.from('100644 '+hash+'\t'),Buffer.from([255,0])]));
+
+  const trace = path.join(base,'git-events.jsonl');
+  environment.push(['GIT_TRACE2_EVENT',trace]);
+  fs.writeFileSync(config,JSON.stringify(settings));
+  const input = ['S\n9\n0\n2','A\n3','T\n9000\n'+literal,'A\n2001','A\n2002','A\n2000','Q',''].join('\n');
+  const paths = frame => frame.flatMap((c,i) => c[8]==='path' ? [frame[i+1][8]] : []);
+  for (const [route,...args] of sourceRoutes('src/board.ceru')) {
+    fs.writeFileSync(trace,'');
+    const output = execFileSync(process.env.CERUNE || 'cerune',[...args,'--process-config',config,'--',name],{
+      cwd:root,input,windowsHide:true,timeout:30000
+    });
+    const [,,list,match,invalid,fresh,diff] = await Array.fromAsync(frames([output]));
+    assert.deepEqual(paths(list),[literal,literal,untracked],route);
+    assert.equal(list.filter(c=>c[8]==='UTF-8 以外').length,1,route);
+    assert.deepEqual(list.filter(c=>c[0]===14 && c[1]>=2000 && c[1]<2128).map(c=>c[1]),[2000],route);
+    assert.deepEqual(paths(match),[literal],route);
+    assert.ok(!match.some(c=>c[8]==='UTF-8 以外'),route);
+    assert.deepEqual(invalid,match,route);
+    assert.deepEqual(fresh,match,route);
+    assert.ok(diff.some(c=>c[8]==='+literal edit'),route);
+    const commands = fs.readFileSync(trace,'utf8').trim().split(/\r?\n/).map(JSON.parse)
+      .filter(e=>e.event==='start' && e.argv.includes('diff')).map(e=>e.argv.slice(-2));
+    assert.deepEqual(commands,[['--',literal]],route);
+  }
+});
+
 test('search limits for 128 changes and 512 diff lines', {skip:saved,timeout:180000}, async t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(),'board-limits-'));
   t.after(() => fs.rmSync(base,{recursive:true,force:true}));

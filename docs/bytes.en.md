@@ -38,6 +38,8 @@ cerune emit-ir tests/status_bytes.ceru
 
 Paths start immediately after `? `, the eighth space for ordinary changes (`1`), or the tenth space for conflicts (`u`). Keep any leading space in the path. Both views check for a path before the terminating NUL, then count the change.
 
+The board records whether each path decoded successfully in `Change.path_utf8`. A name consisting of the single byte `FF` gives `false`. The literal filename `(non-UTF-8 path)` gives `true`. The [board test](../tests/board.mjs) stages both names in Git and verifies that a path search matches only the literal filename and that only this name reaches `git diff --`.
+
 [The test](../tests/status_records.ceru) follows a valid change with a partial record. If the status or path is missing, both views return the same error and discard the partial count and file list.
 
 ## Findings on Cerune v0.7.0

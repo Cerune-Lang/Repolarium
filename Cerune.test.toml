@@ -38,7 +38,7 @@ target = "status-records"
 routes = ["hir", "mir", "ssa", "vm"]
 [tests.records.expect]
 termination = "normal"
-stdout = "incomplete path\ntrue\nincomplete record\ntrue\nincomplete path\ntrue\nincomplete path\ntrue\n1\ntrue\n"
+stdout = "incomplete path\ntrue\nincomplete record\ntrue\nincomplete path\ntrue\nincomplete path\ntrue\n1\ntrue\ntrue\n(non-UTF-8 path)\ntrue\n(non-UTF-8 path)\nfalse\nnew\nfile\ntrue\n"
 
 [tests.tracking]
 target = "tracking"
