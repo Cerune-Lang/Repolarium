@@ -10,7 +10,7 @@ The list shows commits unique to your branch (手元のみ) or its upstream (追
 
 ![Asteria test workspace with five changed paths. The row for scene.ceru shows both staged and unstaged edits.](docs/images/workspace.png)
 
-Use the [Cerune v0.12.0 kit](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0). For [CI queries over HTTPS](docs/ci.en.md), build the same version with `tls`. Repolarium uses `std:string::try_from_utf8_slice` to [decode selected Git fields](docs/bytes.en.md). The board and CLI share the same Git configuration. You can switch repositories or stop a running scan on the board.
+Use the [Cerune v0.13.0 kit](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.13.0). For [CI queries over HTTPS](docs/ci.en.md), build the same version with `tls`. Repolarium uses `std:string::try_from_utf8_slice` to [decode selected Git fields](docs/bytes.en.md). The board and CLI share the same Git configuration. You can switch repositories or stop a running scan on the board.
 
 For v0.9.x use [the previous board](https://github.com/Cerune-Lang/Repolarium/tree/19c4891). For Cerune v0.7.0 use [the original version](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396).
 

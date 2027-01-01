@@ -1,0 +1,21 @@
+import "../src/review.ceru" as review;
+
+fn report(result: review::Find) -> void {
+    print((result.field, result.rows, result.current));
+}
+
+fn main() -> void {
+    lines: = ["skip", "+ 港と港", "港", "さいご", "a\0港", "- 港", "outside 港"];
+    matches: = review::search(borrow lines[1 .. 6], 41, "港");
+    report(matches);
+    last: = review::step(matches, -1);
+    report(last);
+    report(review::step(last, 1));
+    report(review::search(borrow lines, 42, "\0港"));
+    report(review::search(borrow lines, 41, ""));
+    report(review::search(borrow lines, 42, "空"));
+    report(review::search(borrow lines[1 .. 1], 42, "港"));
+    names: = ["café", "café", "CAFÉ", "café.ceru"];
+    report(review::search(borrow names, 41, "é"));
+    report(matches);
+}

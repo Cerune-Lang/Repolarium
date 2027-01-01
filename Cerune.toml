@@ -22,6 +22,10 @@ entry = "tests/revision.ceru"
 kind = "test"
 entry = "tests/search.ceru"
 
+[targets.review-search]
+kind = "test"
+entry = "tests/review_search.ceru"
+
 [targets.status-bytes]
 kind = "test"
 entry = "tests/status_bytes.ceru"
