@@ -31,7 +31,7 @@ jobs:
           node-version: "22"
       - name: Install the published Cerune kit
         id: kit
-        uses: Cerune-Lang/setup-cerune@24c96657c764d3f2a61749d9f3815464ad10cae2
+        uses: Cerune-Lang/setup-cerune@dd55f9580d4a738807fa778972dfdac72f072de8
         with:
           version: '0.13.0'
       - name: Test registered projects with the published compiler
