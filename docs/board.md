@@ -98,6 +98,14 @@ Git から受け取った名前を UTF-8 で読めないときは、一覧に `(
 
 [幅390pxで長いファイル名を表示した例](images/narrow.png)
 
+## 差分の行を探す
+
+「差分を検索」に `港` と入力して Enter を押すと、`+ 港と港` は 1 行として数えます。「前の一致」を先頭で押すと最後の行に移り、「次の一致」で先頭に戻ります。検索語を消して Enter を押すと選択が解除されます。
+
+[行の検索](../src/review.ceru)では `std:string::edit` の `contains` で文字列を照合し、`std:collections::select` の `positions_if` で該当する行の添字を集めます。本文は元の配列から読みます。文字の大小やアクセントの表記も入力どおりに扱うため、1 文字の `é` で検索すると、`e` に結合文字を続けた行は対象外です。
+
+[架空の差分を使った試験](../tests/review_search.ceru)は、5 行の範囲から `[0, 1, 3, 4]` を選び、別の検索の後も元の結果を読み直せることを確かめます。配列の使用量は 128 バイトで最後まで実行でき、127 バイトでは最初の表示の後に `report` の組を作る位置で止まります。[4 経路の期待値](../Cerune.test.toml)を `cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read .` で確認できます。
+
 ## 検索結果が 0 件のとき
 
 変更が 129 件以上あるときは、パスや変更の種類で絞り込む前の先頭 128 件を調べます。たとえば 129 件目だけが検索したパスに一致する場合は「先頭128件で条件に合う変更は0件です。」と表示します。
@@ -114,7 +122,7 @@ Windows では環境変数 `CERUNE_GUI` に `cerune-gui.exe` の絶対パスを�
 
 ### 保存した IR と VM で同じ操作を試す
 
-ソースからの実行には公開版 v0.12.0 が使えます。保存と読込みには [CI と同じ開発版](https://github.com/Cerune-Lang/Cerune/tree/257aba22d91ee6c4de64af55367ee6ddd53b7f26) を `CERUNE` に指定します。ボードは [#651 の子プロセス処理](https://github.com/Cerune-Lang/Cerune/pull/651) を使い、標準モジュールのソースを 32 KiB より多く含むため、[#695 の 64 KiB 対応](https://github.com/Cerune-Lang/Cerune/pull/695) も必要です。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
+[Cerune v0.13.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.13.0) のキットで実行と保存の両方を試せます。`CERUNE` にキット内の `cerune` のパスを指定します。Linux では上の手順で `CERUNE_TEST_PROCESS_SUPERVISOR` も設定します。
 
 環境変数 `BOARD_SAVED` を `1` にして、Node.js 22 以降で `node --test tests/board.mjs` を実行します。画面の確認には描画命令を直接使います。
 

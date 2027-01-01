@@ -1,4 +1,5 @@
-import "std:bytes" as scan;
+import "std:collections::select" as select;
+import "std:string::edit" as edit;
 import "std:option" as opt;
 import "std:process" as types;
 import "std:string" as text;
@@ -42,19 +43,9 @@ pub fn reset_field(previous: i64) -> Find {
 
 pub fn search(borrow lines: [string], field: i64, query: string) -> Find {
     if query == "" { return clear(field); }
-    needle: [u8] = text::to_bytes(query);
-    mut rows: [i64] = array_repeat::<i64>(0, 0);
-    array_reserve(rows, array_len(lines));
-    for (mut i: i64 = 0; i < array_len(lines); i = i + 1) {
-        if byte_len(lines[i]) < array_len(needle) { continue; }
-        data: [u8] = text::to_bytes(lines[i]);
-        match scan::find(borrow data, borrow needle) {
-            opt::Option::<i64>::Some { value: offset } => {
-                if !array_try_push(rows, i) { return clear(field); }
-            },
-            opt::Option::<i64>::None {} => {},
-        }
-    }
+    rows: = select::positions_if(borrow lines, fn [query: string](line: string) -> bool {
+        return edit::contains(line, query);
+    });
     return Find { field: field, rows: rows, current: 0 };
 }
 

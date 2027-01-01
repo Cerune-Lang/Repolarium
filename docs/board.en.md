@@ -98,6 +98,14 @@ When a filename from Git cannot be decoded as UTF-8, the list shows `(non-UTF-8 
 
 [Long path at 390 pixels wide](images/narrow.png)
 
+## Finding lines in a diff
+
+Enter `港` in the diff search field. A line such as `+ 港と港` counts once. From the first match, **前の一致** goes to the last one and **次の一致** wraps back to the first. Clear the query and press Enter to clear the selection.
+
+[Line search](../src/review.ceru) tests each string with `contains` from `std:string::edit` and collects the indices with `positions_if` from `std:collections::select`. The board reads the text from the original array. Searches preserve case and compare accents as written. A single `é` matches only that spelling, so a line containing `e` followed by a combining accent stays out of the results.
+
+[The test with a fictional diff](../tests/review_search.ceru) selects `[0, 1, 3, 4]` from a five-line slice and reads the original result again after other queries. It finishes with 128 bytes of array storage. At 127 bytes it prints the first line and stops at the tuple in `report`. Run `cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read .` to verify the [expected output on all four routes](../Cerune.test.toml).
+
 ## When a search finds no matches
 
 For 129 or more changes, Repolarium takes the first 128 before filtering by path or change type. If only the 129th path matches, the message reports zero matches among the first 128 changes.
@@ -114,7 +122,7 @@ On Windows, set `CERUNE_GUI` to the absolute path of `cerune-gui.exe` to test th
 
 ### Replay the same actions from saved IR and VM images
 
-You can run the source with v0.12.0. To save and load the board, set `CERUNE` to [the development build used in CI](https://github.com/Cerune-Lang/Cerune/tree/257aba22d91ee6c4de64af55367ee6ddd53b7f26). The board uses [saved process tasks from #651](https://github.com/Cerune-Lang/Cerune/pull/651) and bundles over 32 KiB of standard module source, which requires [the 64 KiB allowance from #695](https://github.com/Cerune-Lang/Cerune/pull/695). On Linux, set `CERUNE_TEST_PROCESS_SUPERVISOR` as shown above.
+Use the [Cerune v0.13.0 kit](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.13.0) for both source runs and saved programs. Set `CERUNE` to the path of `cerune` in the kit. On Linux, also set `CERUNE_TEST_PROCESS_SUPERVISOR` as shown above.
 
 Set `BOARD_SAVED` to `1` and run `node --test tests/board.mjs` with Node.js 22+. This test reads drawing commands directly and needs only the protocol module from the GUI host.
 
