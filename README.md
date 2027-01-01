@@ -14,7 +14,7 @@
 
 ## Git CLI で試す
 
-[Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) のキットを使います。[HTTPS を使う CI 照会](docs/ci.md)では、同じ版を `tls` 付きでビルドします。[Git の出力から必要な部分だけを読む](docs/bytes.md)ために `std:string::try_from_utf8_slice` を使います。画面と CLI は同じ登録先を使い、画面では読取り中の切替えや中断ができます。
+[Cerune v0.13.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.13.0) のキットを使います。[HTTPS を使う CI 照会](docs/ci.md)では、同じ版を `tls` 付きでビルドします。[Git の出力から必要な部分だけを読む](docs/bytes.md)ために `std:string::try_from_utf8_slice` を使います。画面と CLI は同じ登録先を使い、画面では読取り中の切替えや中断ができます。
 
 [v0.9.x 向けの版](https://github.com/Cerune-Lang/Repolarium/tree/19c4891)もあります。Cerune v0.7.0 向けには[移行時の版](https://github.com/Cerune-Lang/Repolarium/tree/b1a8396)があります。
 
